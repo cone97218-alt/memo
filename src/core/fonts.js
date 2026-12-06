@@ -6,60 +6,58 @@
 
   const BUILTIN_FONTS = [
     {
-      id: 'st-inherit',
-      name: '跟随酒馆字体',
-      stack: 'var(--mainFontFamily, "Noto Serif SC", "PingFang SC", serif)',
-      url: ''
-    },
-    {
-      id: 'noto-serif',
+      id: 'songti',
       name: '思源宋体',
       stack: '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif',
-      url: 'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap'
+      url: 'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&display=swap'
     },
     {
-      id: 'lxgw-wenkai',
+      id: 'kinghwa',
+      name: '京华老宋体',
+      stack: '"KingHwaOldSong", "Noto Serif SC", "Songti SC", serif',
+      url: 'https://fontsapi.zeoseven.com/309/main/result.css'
+    },
+    {
+      id: 'wenkai',
       name: '霞鹜文楷',
       stack: '"LXGW WenKai", "Kaiti SC", "STKaiti", serif',
-      url: 'https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css'
+      url: 'https://fontsapi.zeoseven.com/292/main/result.css'
     },
     {
-      id: 'noto-sans',
+      id: 'cangerjinkai',
+      name: '仓耳今楷',
+      stack: '"TsangerJinKai05", "Kaiti SC", "STKaiti", serif',
+      url: 'https://fontsapi.zeoseven.com/14/main/result.css'
+    },
+    {
+      id: 'pingfang_shaohua',
+      name: '平方韶华',
+      stack: '"PING FANG SHAO HUA", "Kaiti SC", "STKaiti", serif',
+      url: 'https://fontsapi.zeoseven.com/157/main/result.css'
+    },
+    {
+      id: 'sans',
       name: '思源黑体',
-      stack: '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif',
-      url: 'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap'
-    },
-    {
-      id: 'system-modern',
-      name: '现代系统黑体',
-      stack: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
+      stack: '"Noto Sans SC", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif',
       url: ''
     },
     {
-      id: 'system-kaiti',
-      name: '传统楷体',
-      stack: '"Kaiti SC", "STKaiti", "KaiTi", "BiauKai", serif',
-      url: ''
-    },
-    {
-      id: 'system-fangsong',
-      name: '传统仿宋',
-      stack: '"FangSong", "STFangsong", "仿宋", serif',
+      id: 'follow_theme',
+      name: '跟随酒馆',
+      stack: 'var(--mainFontFamily, "Noto Serif SC", "PingFang SC", serif)',
       url: ''
     }
   ];
 
   const LATIN_FONTS = [
-    { id: 'none', name: '不单独指定', stack: '' },
-    { id: 'georgia', name: 'Georgia 衬线', stack: 'Georgia, "Times New Roman"' },
-    { id: 'garamond', name: 'EB Garamond', stack: '"EB Garamond", Garamond, Georgia', url: 'https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap' },
-    { id: 'inter', name: 'Inter 无衬线', stack: '"Inter", -apple-system, sans-serif', url: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap' },
-    { id: 'mono', name: '打字机等宽', stack: '"JetBrains Mono", "SFMono-Regular", Consolas, monospace' }
+    { id: 'none', name: '默认', stack: '' },
+    { id: 'georgia', name: 'Georgia', stack: 'Georgia, "Times New Roman"' },
+    { id: 'mono', name: '等宽', stack: '"JetBrains Mono", "SFMono-Regular", Consolas, monospace' }
   ];
 
   const loadedLinks = new Set();
   const injectedFontNodes = [];
-  const customFonts = loadCustomFontMeta(); // [{ id, name, type: 'url'|'file', url?, family }]
+  const customFonts = loadCustomFontMeta();
   const fileFontDataUrlCache = new Map();
 
   function loadCustomFontMeta() {
@@ -119,18 +117,6 @@
     });
   }
 
-  async function deleteFontBinary(id) {
-    fileFontDataUrlCache.delete(id);
-    try {
-      const db = await openFontDB();
-      await new Promise((resolve) => {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).delete(id);
-        tx.oncomplete = tx.onerror = () => { db.close(); resolve(); };
-      });
-    } catch (_) {}
-  }
-
   function ensureStylesheet(url) {
     if (!url || loadedLinks.has(url)) return;
     loadedLinks.add(url);
@@ -158,7 +144,7 @@
       ...BUILTIN_FONTS,
       ...customFonts.map((f) => ({
         id: f.id,
-        name: f.name + ' (自装)',
+        name: f.name,
         stack: `${JSON.stringify(f.family)}, serif`,
         url: f.url || '',
         isCustom: true,
@@ -184,7 +170,7 @@
 
   function resolveFontStack(bodyId, latinId) {
     const all = getAllBodyFonts();
-    const body = all.find((f) => f.id === bodyId) || BUILTIN_FONTS[1];
+    const body = all.find((f) => f.id === bodyId) || BUILTIN_FONTS[0];
     const latin = LATIN_FONTS.find((f) => f.id === latinId);
     if (latin && latin.stack) {
       return `${latin.stack}, ${body.stack}`;
@@ -195,7 +181,6 @@
   async function addFontFromUrl(rawInput, customName) {
     const trimmed = String(rawInput || '').trim();
     if (!trimmed) throw new Error('请输入字体链接或 @import 代码');
-    // Extract URL from @import url('...') or <link href="...">
     let url = trimmed;
     const mUrl = /url\(["']?([^"')]+)["']?\)/i.exec(trimmed) || /href=["']([^"']+)["']/i.exec(trimmed);
     if (mUrl) url = mUrl[1];
@@ -212,10 +197,9 @@
       style.textContent = `@font-face { font-family: ${JSON.stringify(family)}; src: url(${JSON.stringify(url)}); font-display: swap; }`;
       doc.head.appendChild(style);
       injectedFontNodes.push(style);
-      customFonts.push({ id, name: customName?.trim() || family, type: 'url', url: '', family, directUrl: url });
+      customFonts.push({ id, name: customName?.trim() || family, type: 'url', url: '', family });
     } else {
       ensureStylesheet(url);
-      // Guess family name from Google Fonts ?family=Name
       const fm = /[?&]family=([^:&]+)/i.exec(url);
       if (!family) family = fm ? decodeURIComponent(fm[1].replace(/\+/g, ' ')) : 'CustomFont';
       customFonts.push({ id, name: customName?.trim() || family, type: 'url', url, family });
@@ -241,16 +225,6 @@
     customFonts.push({ id, name, type: 'file', family });
     saveCustomFontMeta();
     return id;
-  }
-
-  async function removeCustomFont(id) {
-    const idx = customFonts.findIndex((f) => f.id === id);
-    if (idx < 0) return;
-    const [removed] = customFonts.splice(idx, 1);
-    saveCustomFontMeta();
-    if (removed.type === 'file') {
-      await deleteFontBinary(id);
-    }
   }
 
   async function getInlineFontCssForExport() {
@@ -282,6 +256,5 @@
     resolveFontStack,
     addFontFromUrl,
     addFontFromFile,
-    removeCustomFont,
     getInlineFontCssForExport
   };

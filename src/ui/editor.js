@@ -1,11 +1,11 @@
   const { host, doc, onCleanup, toast, escapeHtml } = Memo.env;
 
   let overlayEl = null;
-  let activeTab = 'templates';
-  let activeCategory = 'all';
-  let exportedFiles = []; // [{ name, url, blob }]
+  let activeDrawer = ''; // '' | 'style' | 'typo' | 'edit' | 'save'
+  let activeEditSub = 'text'; // 'text' | 'meta' | 'mask'
+  let exportedFiles = [];
   let isExporting = false;
-  let pendingMarkRange = null; // { entryId, start, end }
+  let pendingMarkRange = null;
 
   function revokeExports() {
     while (exportedFiles.length) {
@@ -20,84 +20,72 @@
 
   function close() {
     revokeExports();
+    activeDrawer = '';
     if (overlayEl) {
       overlayEl.remove();
       overlayEl = null;
     }
+    if (Memo.picker?.syncBasketPill) Memo.picker.syncBasketPill();
   }
 
-  function open(initialTab) {
-    if (initialTab) activeTab = initialTab;
+  function open() {
     Memo.store.syncMetaFromCurrentChat(false);
     if (isOpen()) {
-      renderAll();
+      renderPreview();
       return;
     }
 
     const s = Memo.store.getSettings();
     Memo.fonts.ensureFontLoaded(s.fontBody);
-    if (s.fontTitle && s.fontTitle !== 'inherit') Memo.fonts.ensureFontLoaded(s.fontTitle);
-    if (s.fontLatin && s.fontLatin !== 'none') Memo.fonts.ensureFontLoaded(s.fontLatin);
 
     overlayEl = doc.createElement('div');
     overlayEl.id = 'memo-studio-overlay';
     overlayEl.innerHTML = `
-      <header class="memo-studio-top">
-        <div class="memo-studio-brand">
-          <span class="memo-studio-brand-title">Memo 书摘</span>
-          <span class="memo-badge-pill" id="memo-top-count">0 段</span>
+      <div class="memo-stage" id="memo-stage">
+        <div class="memo-stage-cards" id="memo-stage-cards"></div>
+        <div class="memo-mark-bar" id="memo-mark-bar">
+          <button type="button" data-mk="highlight">荧光笔</button>
+          <button type="button" data-mk="underline">下划线</button>
+          <button type="button" data-mk="circle">圈画</button>
+          <button type="button" data-mk="accent">强调色</button>
         </div>
-        <div class="memo-studio-top-actions">
-          <button type="button" class="memo-btn-secondary" id="memo-top-pick">点句选字</button>
-          <button type="button" class="memo-btn-primary" id="memo-top-export">保存图片</button>
-          <button type="button" class="memo-icon-btn" id="memo-top-close" aria-label="关闭">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-      </header>
-      <div class="memo-studio-main">
-        <section class="memo-stage" id="memo-stage">
-          <div class="memo-stage-scale-wrap" id="memo-stage-cards"></div>
-          <div class="memo-mark-bar" id="memo-mark-bar">
-            <button type="button" data-mk="highlight">荧光笔</button>
-            <button type="button" data-mk="underline">下划线</button>
-            <button type="button" data-mk="circle">圈画</button>
-            <button type="button" data-mk="accent">强调色</button>
-          </div>
-        </section>
-        <aside class="memo-panel">
-          <nav class="memo-tabs" id="memo-tabs">
-            <button type="button" class="memo-tab-btn" data-tab="templates">模板</button>
-            <button type="button" class="memo-tab-btn" data-tab="entries">摘录</button>
-            <button type="button" class="memo-tab-btn" data-tab="typo">排版</button>
-            <button type="button" class="memo-tab-btn" data-tab="meta">出处</button>
-            <button type="button" class="memo-tab-btn" data-tab="mask">隐私</button>
-            <button type="button" class="memo-tab-btn" data-tab="export">导出</button>
-          </nav>
-          <div class="memo-tab-body" id="memo-tab-body"></div>
-        </aside>
+      </div>
+
+      <div class="memo-action-bar" id="memo-action-bar">
+        <button type="button" class="memo-pill-btn" data-dr="style">样式</button>
+        <button type="button" class="memo-pill-btn" data-dr="typo">排版</button>
+        <button type="button" class="memo-pill-btn" data-dr="edit">编辑</button>
+        <button type="button" class="memo-pill-btn is-primary" id="memo-btn-save">保存图片</button>
+        <button type="button" class="memo-pill-btn" id="memo-btn-close">关闭</button>
+      </div>
+
+      <div class="memo-drawer" id="memo-drawer">
+        <div class="memo-drawer-handle"></div>
+        <div class="memo-drawer-scroll" id="memo-drawer-scroll"></div>
+        <button type="button" class="memo-drawer-done" id="memo-drawer-done">完成</button>
       </div>
     `;
 
-    overlayEl.querySelector('#memo-top-close').onclick = close;
-    overlayEl.querySelector('#memo-top-pick').onclick = () => {
-      close();
-      Memo.picker.openSentencePicker();
-    };
-    overlayEl.querySelector('#memo-top-export').onclick = () => {
-      activeTab = 'export';
-      renderTab();
-      runExport('download');
-    };
-
-    overlayEl.querySelectorAll('.memo-tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeTab = btn.dataset.tab;
-        renderTab();
-      });
+    // Backdrop click: close drawer first, or close modal
+    overlayEl.querySelector('#memo-stage').addEventListener('click', (e) => {
+      if (e.target.closest('.memo-card-shell') || e.target.closest('.memo-mark-bar')) return;
+      if (activeDrawer) closeDrawer();
+      else close();
     });
 
-    // Secondary inline marking inside preview stage
+    overlayEl.querySelector('#memo-btn-close').onclick = close;
+    overlayEl.querySelector('#memo-drawer-done').onclick = closeDrawer;
+    overlayEl.querySelector('#memo-btn-save').onclick = () => openDrawer('save');
+
+    overlayEl.querySelectorAll('[data-dr]').forEach((btn) => {
+      btn.onclick = () => {
+        const target = btn.dataset.dr;
+        if (activeDrawer === target) closeDrawer();
+        else openDrawer(target);
+      };
+    });
+
+    // Inline secondary marking inside preview
     const stageEl = overlayEl.querySelector('#memo-stage');
     const markBar = overlayEl.querySelector('#memo-mark-bar');
     stageEl.addEventListener('mouseup', () => detectPreviewMarkSelection(markBar));
@@ -118,11 +106,35 @@
     });
 
     doc.body.appendChild(overlayEl);
-    // Sync reflow (avoid cross-iframe rAF throttle on mobile WebView)
     void overlayEl.offsetWidth;
     overlayEl.classList.add('is-open');
+    if (Memo.picker?.syncBasketPill) Memo.picker.syncBasketPill();
 
-    renderAll();
+    renderPreview();
+  }
+
+  function openDrawer(name) {
+    if (!isOpen()) return;
+    activeDrawer = name;
+    overlayEl.querySelectorAll('[data-dr]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.dr === name);
+    });
+    const drawer = overlayEl.querySelector('#memo-drawer');
+    renderDrawerContent();
+    drawer.classList.add('is-shown');
+    void drawer.offsetWidth;
+    drawer.classList.add('is-in');
+  }
+
+  function closeDrawer() {
+    if (!isOpen()) return;
+    activeDrawer = '';
+    overlayEl.querySelectorAll('[data-dr]').forEach((b) => b.classList.remove('is-active'));
+    const drawer = overlayEl.querySelector('#memo-drawer');
+    drawer.classList.remove('is-in');
+    setTimeout(() => {
+      if (!activeDrawer && drawer) drawer.classList.remove('is-shown');
+    }, 220);
   }
 
   function detectPreviewMarkSelection(markBar) {
@@ -138,13 +150,11 @@
     const node = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
     const entryEl = node?.closest?.('.memo-entry[data-entry-id]');
     if (!entryEl) return;
-
     const entryId = entryEl.dataset.entryId;
     const ent = Memo.store.getDraft().entries.find((e) => e.id === entryId);
     if (!ent) return;
     const idx = ent.text.indexOf(text);
     if (idx < 0) return;
-
     pendingMarkRange = { entryId, start: idx, end: idx + text.length };
     markBar.classList.add('is-visible');
   }
@@ -155,526 +165,369 @@
     const d = Memo.store.getDraft();
     const wrap = overlayEl.querySelector('#memo-stage-cards');
     const stage = overlayEl.querySelector('#memo-stage');
-    const countBadge = overlayEl.querySelector('#memo-top-count');
-    if (countBadge) countBadge.textContent = `${d.entries.length} 段`;
 
     const cardsHtml = Memo.renderer.renderCardsHtml(s, d);
     wrap.innerHTML = cardsHtml.map((html) => `<div class="memo-card-shell">${html}</div>`).join('');
 
-    // Auto-scale preview card if narrower mobile viewport than card width
     const firstCard = wrap.querySelector('.memo-card');
     if (firstCard && stage) {
-      const availW = Math.max(240, stage.clientWidth - 28);
-      const cardW = firstCard.offsetWidth || s.cardWidth || 420;
+      const availW = Math.max(260, stage.clientWidth - 20);
+      const cardW = firstCard.offsetWidth || s.cardWidth || 380;
       const scale = cardW > availW ? availW / cardW : 1;
       wrap.style.transform = scale < 0.99 ? `scale(${scale.toFixed(3)})` : '';
     }
   }
 
-  function renderAll() {
-    renderPreview();
-    renderTab();
+  function renderDrawerContent() {
+    if (!isOpen() || !activeDrawer) return;
+    const box = overlayEl.querySelector('#memo-drawer-scroll');
+    if (activeDrawer === 'style') renderStyleDrawer(box);
+    else if (activeDrawer === 'typo') renderTypoDrawer(box);
+    else if (activeDrawer === 'edit') renderEditDrawer(box);
+    else if (activeDrawer === 'save') renderSaveDrawer(box);
   }
 
-  function renderTab() {
-    if (!isOpen()) return;
-    overlayEl.querySelectorAll('.memo-tab-btn').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.tab === activeTab);
-    });
-    const body = overlayEl.querySelector('#memo-tab-body');
-    if (!body) return;
-
-    if (activeTab === 'templates') renderTemplatesTab(body);
-    else if (activeTab === 'entries') renderEntriesTab(body);
-    else if (activeTab === 'typo') renderTypoTab(body);
-    else if (activeTab === 'meta') renderMetaTab(body);
-    else if (activeTab === 'mask') renderMaskTab(body);
-    else if (activeTab === 'export') renderExportTab(body);
-  }
-
-  /* ----- Tab 1: Templates & Paper Textures ----- */
-  function renderTemplatesTab(container) {
-    const s = Memo.store.getSettings();
-    const cats = [{ id: 'all', label: '全部' }, ...Memo.templates.TEMPLATE_CATEGORIES];
-    const tpls = Memo.templates.BUILTIN_TEMPLATES.filter(
-      (t) => activeCategory === 'all' || t.category === activeCategory
-    );
-
-    container.innerHTML = `
-      <div class="memo-cat-row" id="memo-cat-row">
-        ${cats.map((c) => `<button type="button" class="memo-chip${c.id === activeCategory ? ' is-active' : ''}" data-cat="${c.id}">${escapeHtml(c.label)}</button>`).join('')}
-      </div>
-      <div class="memo-tpl-grid" id="memo-tpl-grid">
-        ${tpls.map((t) => `
-          <button type="button" class="memo-tpl-item${t.id === s.templateId ? ' is-active' : ''}" data-tpl="${t.id}">
-            <div class="memo-tpl-swatch" style="background:${t.previewColors[0]}">
-              <i style="background:${t.previewColors[1]}"></i>
-              <i style="background:${t.previewColors[2]}"></i>
-            </div>
-            <span>${escapeHtml(t.name)}</span>
-          </button>
-        `).join('')}
-      </div>
-
-      <div class="memo-section-title">纸张纹理</div>
-      <div class="memo-cat-row" id="memo-paper-row">
-        ${Memo.papers.PAPER_PRESETS.map((p) => `<button type="button" class="memo-chip${p.id === s.paperTexture ? ' is-active' : ''}" data-paper="${p.id}">${escapeHtml(p.name)}</button>`).join('')}
-      </div>
-
-      <div class="memo-field-row">
-        <label>纸纹浓度</label>
-        <div class="memo-range-wrap">
-          <input type="range" id="memo-paper-strength" min="0" max="100" value="${s.paperStrength}" />
-          <span class="memo-range-val" id="memo-paper-strength-v">${s.paperStrength}%</span>
-        </div>
-      </div>
-
-      <div class="memo-field-row">
-        <label>自定义纸色</label>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <input type="color" id="memo-paper-color" value="${s.paperCustomColor}" />
-          <button type="button" class="memo-mini-btn" id="memo-paper-color-reset">${s.paperTint === 'custom' ? '恢复模板色' : '跟随模板'}</button>
-        </div>
-      </div>
-    `;
-
-    container.querySelectorAll('[data-cat]').forEach((btn) => {
-      btn.onclick = () => {
-        activeCategory = btn.dataset.cat;
-        renderTemplatesTab(container);
-      };
-    });
-    container.querySelectorAll('[data-tpl]').forEach((btn) => {
-      btn.onclick = () => {
-        const tpl = Memo.templates.getTemplateById(btn.dataset.tpl);
-        const patch = { templateId: tpl.id };
-        if (tpl.defaultOrientation) patch.orientation = tpl.defaultOrientation;
-        else if (s.orientation === 'vertical' && tpl.id !== 'poem-vertical') patch.orientation = 'horizontal';
-        Memo.store.updateSettings(patch);
-        renderTemplatesTab(container);
-      };
-    });
-    container.querySelectorAll('[data-paper]').forEach((btn) => {
-      btn.onclick = () => {
-        Memo.store.updateSettings({ paperTexture: btn.dataset.paper });
-        renderTemplatesTab(container);
-      };
-    });
-    const strInput = container.querySelector('#memo-paper-strength');
-    strInput.oninput = () => {
-      const v = Number(strInput.value);
-      container.querySelector('#memo-paper-strength-v').textContent = v + '%';
-      Memo.store.updateSettings({ paperStrength: v });
-    };
-    const colorInput = container.querySelector('#memo-paper-color');
-    colorInput.oninput = () => {
-      Memo.store.updateSettings({ paperTint: 'custom', paperCustomColor: colorInput.value });
-    };
-    container.querySelector('#memo-paper-color-reset').onclick = () => {
-      Memo.store.updateSettings({ paperTint: 'auto' });
-      renderTemplatesTab(container);
-    };
-  }
-
-  /* ----- Tab 2: Draft Basket / Entries ----- */
-  function renderEntriesTab(container) {
-    const d = Memo.store.getDraft();
-    container.innerHTML = `
-      <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
-        <button type="button" class="memo-btn-secondary" id="memo-add-manual">+ 手动添加一段</button>
-        <button type="button" class="memo-btn-secondary" id="memo-add-from-page">从当前页点句</button>
-        ${d.entries.length ? '<button type="button" class="memo-btn-ghost" id="memo-clear-entries" style="color:#e0867e;margin-left:auto;">清空全部</button>' : ''}
-      </div>
-      <div id="memo-entries-list">
-        ${d.entries.length === 0
-          ? '<div style="opacity:0.6;font-size:13px;padding:12px 0;">草稿箱为空。点上方「从当前页点句」或在聊天中划词摘录。</div>'
-          : d.entries.map((e, i) => `
-            <div class="memo-entry-card" data-eid="${e.id}">
-              <div class="memo-entry-card-bar">
-                <span>第 ${i + 1} 段${e.sourceChar ? ' · ' + escapeHtml(e.sourceChar) : ''}</span>
-                <div class="memo-entry-card-actions">
-                  ${i > 0 ? `<button type="button" class="memo-mini-btn" data-act="join">${e.join === 'divider' ? '✦ 分隔' : '直接衔接'}</button>` : ''}
-                  ${i > 0 ? '<button type="button" class="memo-mini-btn" data-act="up">↑</button>' : ''}
-                  ${i < d.entries.length - 1 ? '<button type="button" class="memo-mini-btn" data-act="down">↓</button>' : ''}
-                  <button type="button" class="memo-mini-btn" data-act="del" style="color:#e0867e;">删</button>
-                </div>
-              </div>
-              <textarea class="memo-textarea" data-act="edit">${escapeHtml(e.text)}</textarea>
-              ${(e.marks && e.marks.length) ? `
-                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">
-                  ${e.marks.map((m) => `<button type="button" class="memo-mini-btn" data-del-mark="${m.id}">× 标注「${escapeHtml(e.text.slice(m.start, m.end).slice(0, 8))}」</button>`).join('')}
-                </div>
-              ` : ''}
-            </div>
-          `).join('')}
-      </div>
-    `;
-
-    container.querySelector('#memo-add-manual').onclick = () => {
-      Memo.store.addEntry('在这里输入你想记录的一段文字……');
-      renderEntriesTab(container);
-    };
-    container.querySelector('#memo-add-from-page').onclick = () => {
-      close();
-      Memo.picker.openSentencePicker();
-    };
-    const clr = container.querySelector('#memo-clear-entries');
-    if (clr) {
-      clr.onclick = () => {
-        Memo.store.clearEntries();
-        renderEntriesTab(container);
-      };
-    }
-
-    container.querySelectorAll('.memo-entry-card').forEach((card) => {
-      const id = card.dataset.eid;
-      const ta = card.querySelector('textarea[data-act="edit"]');
-      if (ta) {
-        ta.addEventListener('input', () => Memo.store.updateEntryText(id, ta.value));
-      }
-      card.querySelectorAll('[data-act]').forEach((btn) => {
-        if (btn.tagName === 'TEXTAREA') return;
-        btn.onclick = () => {
-          const act = btn.dataset.act;
-          if (act === 'del') Memo.store.removeEntry(id);
-          else if (act === 'up') Memo.store.moveEntry(id, -1);
-          else if (act === 'down') Memo.store.moveEntry(id, 1);
-          else if (act === 'join') Memo.store.toggleEntryJoin(id);
-          renderEntriesTab(container);
-        };
-      });
-      card.querySelectorAll('[data-del-mark]').forEach((btn) => {
-        btn.onclick = () => {
-          Memo.store.removeMarkFromEntry(id, btn.dataset.delMark);
-          renderEntriesTab(container);
-        };
-      });
-    });
-  }
-
-  /* ----- Tab 3: Typography & Fonts ----- */
-  function renderTypoTab(container) {
+  /* ===== Drawer 1: WeRead Style Drawer (Templates / 17 Colors / Fonts) ===== */
+  function renderStyleDrawer(box) {
     const s = Memo.store.getSettings();
     const fonts = Memo.fonts.getAllBodyFonts();
 
-    container.innerHTML = `
-      <div class="memo-field-row">
-        <label>正文字体</label>
-        <select class="memo-select" id="memo-font-body" style="max-width:210px;">
-          ${fonts.map((f) => `<option value="${f.id}"${f.id === s.fontBody ? ' selected' : ''}>${escapeHtml(f.name)}</option>`).join('')}
-        </select>
-      </div>
-      <div class="memo-field-row">
-        <label>西文字体</label>
-        <select class="memo-select" id="memo-font-latin" style="max-width:210px;">
-          ${Memo.fonts.LATIN_FONTS.map((f) => `<option value="${f.id}"${f.id === s.fontLatin ? ' selected' : ''}>${escapeHtml(f.name)}</option>`).join('')}
-        </select>
-      </div>
-
-      <div class="memo-field-row">
-        <label>字号</label>
-        <div class="memo-range-wrap">
-          <input type="range" id="memo-fs" min="12" max="30" step="1" value="${s.fontSize}" />
-          <span class="memo-range-val" id="memo-fs-v">${s.fontSize}px</span>
-        </div>
-      </div>
-      <div class="memo-field-row">
-        <label>行距</label>
-        <div class="memo-range-wrap">
-          <input type="range" id="memo-lh" min="1.3" max="2.6" step="0.05" value="${s.lineHeight}" />
-          <span class="memo-range-val" id="memo-lh-v">${s.lineHeight}</span>
-        </div>
-      </div>
-      <div class="memo-field-row">
-        <label>字距</label>
-        <div class="memo-range-wrap">
-          <input type="range" id="memo-ls" min="0" max="0.2" step="0.01" value="${s.letterSpacing}" />
-          <span class="memo-range-val" id="memo-ls-v">${s.letterSpacing}em</span>
-        </div>
-      </div>
-      <div class="memo-field-row">
-        <label>卡片宽度</label>
-        <div class="memo-range-wrap">
-          <input type="range" id="memo-cw" min="320" max="600" step="10" value="${s.cardWidth}" />
-          <span class="memo-range-val" id="memo-cw-v">${s.cardWidth}px</span>
+    box.innerHTML = `
+      <div class="memo-drawer-sec">
+        <h4>版式</h4>
+        <div class="memo-hrow">
+          ${Memo.templates.BUILTIN_TEMPLATES.map((t) =>
+            `<button type="button" class="memo-dchip${t.id === s.templateId ? ' is-active' : ''}" data-tpl="${t.id}">${escapeHtml(t.name)}</button>`
+          ).join('')}
         </div>
       </div>
 
-      <div class="memo-section-title">排向与分页</div>
-      <div class="memo-cat-row">
-        <button type="button" class="memo-chip${s.orientation === 'horizontal' ? ' is-active' : ''}" data-ori="horizontal">横排</button>
-        <button type="button" class="memo-chip${s.orientation === 'vertical' ? ' is-active' : ''}" data-ori="vertical">竖排</button>
-        <button type="button" class="memo-chip${s.pageMode === 'long' ? ' is-active' : ''}" data-pm="long">完整长图</button>
-        <button type="button" class="memo-chip${s.pageMode === 'paged' ? ' is-active' : ''}" data-pm="paged">自动分页</button>
+      <div class="memo-drawer-sec">
+        <h4>配色</h4>
+        <div class="memo-hrow" style="align-items:center;padding:4px 2px;">
+          <button type="button" class="memo-color-dot${s.colorId === 'custom' ? ' is-active' : ''}" id="memo-color-custom" style="background:conic-gradient(#e8b37b,#ebd0d2,#c8d6cd,#799ec7,#e8b37b);color:#111;" title="自定义">自</button>
+          ${Memo.store.COLOR_PRESETS.map((c) =>
+            `<button type="button" class="memo-color-dot${c.id === s.colorId ? ' is-active' : ''}" data-cid="${c.id}" style="background:${c.bg};color:${c.fg};" title="${escapeHtml(c.name)}">${escapeHtml(c.name.slice(0, 1))}</button>`
+          ).join('')}
+        </div>
+        ${s.colorId === 'custom' ? `
+          <div style="display:flex;gap:14px;align-items:center;margin-top:10px;font-size:12px;">
+            <label style="display:flex;align-items:center;gap:6px;">背景 <input type="color" id="memo-cbg" value="${s.customBg}" /></label>
+            <label style="display:flex;align-items:center;gap:6px;">文字 <input type="color" id="memo-cfg" value="${s.customFg}" /></label>
+          </div>
+        ` : ''}
       </div>
 
-      <div class="memo-section-title">正文细节</div>
-      <div class="memo-cat-row">
-        <button type="button" class="memo-chip${s.quoteHighlight ? ' is-active' : ''}" id="memo-tog-quote">引号变色</button>
-        <button type="button" class="memo-chip${s.keepItalic ? ' is-active' : ''}" id="memo-tog-italic">保留斜体</button>
-        <button type="button" class="memo-chip${s.keepStrike ? ' is-active' : ''}" id="memo-tog-strike">保留删除线</button>
-      </div>
-
-      <div class="memo-section-title">导入自定义字体</div>
-      <div style="display:flex;gap:6px;margin-bottom:8px;">
-        <input type="text" class="memo-input" id="memo-font-url" placeholder="粘贴 Google Fonts / @import / ttf 链接" />
-        <button type="button" class="memo-btn-secondary" id="memo-font-url-add">安装</button>
-      </div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <input type="file" id="memo-font-file" accept=".ttf,.otf,.woff,.woff2" style="display:none;" />
-        <button type="button" class="memo-btn-secondary" id="memo-font-file-btn">从本地选字体文件</button>
+      <div class="memo-drawer-sec">
+        <h4>字体</h4>
+        <div class="memo-hrow">
+          ${fonts.map((f) =>
+            `<button type="button" class="memo-dchip${f.id === s.fontBody ? ' is-active' : ''}" data-fid="${f.id}" style="font-family:${escapeHtml(f.stack)};">${escapeHtml(f.name)}</button>`
+          ).join('')}
+        </div>
       </div>
     `;
 
-    container.querySelector('#memo-font-body').onchange = async (e) => {
-      const id = e.target.value;
-      await Memo.fonts.ensureFontLoaded(id);
-      Memo.store.updateSettings({ fontBody: id });
+    box.querySelectorAll('[data-tpl]').forEach((b) => {
+      b.onclick = () => {
+        Memo.store.updateSettings({ templateId: b.dataset.tpl });
+        renderStyleDrawer(box);
+      };
+    });
+    box.querySelectorAll('[data-cid]').forEach((b) => {
+      b.onclick = () => {
+        Memo.store.updateSettings({ colorId: b.dataset.cid });
+        renderStyleDrawer(box);
+      };
+    });
+    box.querySelector('#memo-color-custom').onclick = () => {
+      Memo.store.updateSettings({ colorId: 'custom' });
+      renderStyleDrawer(box);
     };
-    container.querySelector('#memo-font-latin').onchange = async (e) => {
-      const id = e.target.value;
-      await Memo.fonts.ensureFontLoaded(id);
-      Memo.store.updateSettings({ fontLatin: id });
-    };
+    const cbg = box.querySelector('#memo-cbg');
+    if (cbg) cbg.oninput = () => Memo.store.updateSettings({ customBg: cbg.value });
+    const cfg = box.querySelector('#memo-cfg');
+    if (cfg) cfg.oninput = () => Memo.store.updateSettings({ customFg: cfg.value });
 
-    const bindRange = (id, key, suffix, parse = Number) => {
-      const el = container.querySelector('#' + id);
-      const valEl = container.querySelector('#' + id + '-v');
-      el.oninput = () => {
-        const v = parse(el.value);
-        valEl.textContent = v + suffix;
+    box.querySelectorAll('[data-fid]').forEach((b) => {
+      b.onclick = async () => {
+        const fid = b.dataset.fid;
+        await Memo.fonts.ensureFontLoaded(fid);
+        Memo.store.updateSettings({ fontBody: fid });
+        renderStyleDrawer(box);
+      };
+    });
+  }
+
+  /* ===== Drawer 2: Typography & Paper Texture ===== */
+  function renderTypoDrawer(box) {
+    const s = Memo.store.getSettings();
+    box.innerHTML = `
+      <div class="memo-drawer-sec">
+        <h4>字号 · 行距 · 字距 · 宽度</h4>
+        <div class="memo-slider-row">
+          <span class="memo-slider-lbl">字号</span>
+          <input type="range" id="t-fs" min="13" max="28" step="1" value="${s.fontSize}" />
+          <span class="memo-slider-val" id="t-fs-v">${s.fontSize}px</span>
+        </div>
+        <div class="memo-slider-row">
+          <span class="memo-slider-lbl">行距</span>
+          <input type="range" id="t-lh" min="1.4" max="2.6" step="0.05" value="${s.lineHeight}" />
+          <span class="memo-slider-val" id="t-lh-v">${s.lineHeight}</span>
+        </div>
+        <div class="memo-slider-row">
+          <span class="memo-slider-lbl">字距</span>
+          <input type="range" id="t-ls" min="0" max="0.2" step="0.01" value="${s.letterSpacing}" />
+          <span class="memo-slider-val" id="t-ls-v">${s.letterSpacing}em</span>
+        </div>
+        <div class="memo-slider-row">
+          <span class="memo-slider-lbl">宽度</span>
+          <input type="range" id="t-cw" min="320" max="540" step="10" value="${s.cardWidth}" />
+          <span class="memo-slider-val" id="t-cw-v">${s.cardWidth}px</span>
+        </div>
+      </div>
+
+      <div class="memo-drawer-sec">
+        <h4>纸纹质感</h4>
+        <div class="memo-hrow">
+          ${Memo.papers.PAPER_PRESETS.filter((p) => p.id !== 'auto').map((p) =>
+            `<button type="button" class="memo-dchip${p.id === s.paperTexture ? ' is-active' : ''}" data-paper="${p.id}">${escapeHtml(p.name)}</button>`
+          ).join('')}
+        </div>
+      </div>
+
+      <div class="memo-drawer-sec">
+        <h4>细节选项</h4>
+        <div class="memo-hrow">
+          <button type="button" class="memo-dchip${s.pageMode === 'long' ? ' is-active' : ''}" id="t-pm">${s.pageMode === 'long' ? '完整长图' : '自动分页'}</button>
+          <button type="button" class="memo-dchip${s.quoteHighlight ? ' is-active' : ''}" id="t-qh">引号变色</button>
+          <button type="button" class="memo-dchip${s.keepItalic ? ' is-active' : ''}" id="t-it">保留斜体</button>
+          <button type="button" class="memo-dchip${s.keepStrike ? ' is-active' : ''}" id="t-st">保留删除线</button>
+        </div>
+      </div>
+
+      <div class="memo-drawer-sec">
+        <h4>安装自定义字体</h4>
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+          <input class="memo-input" id="t-furl" placeholder="粘贴字体 CSS / @import / ttf 链接" />
+          <button type="button" class="memo-dchip" id="t-furl-go">安装</button>
+        </div>
+        <input type="file" id="t-ffile" accept=".ttf,.otf,.woff,.woff2" style="display:none;" />
+        <button type="button" class="memo-dchip" id="t-ffile-btn">从本地导入字体文件</button>
+      </div>
+    `;
+
+    const bindR = (id, key, suf, fn = Number) => {
+      const inp = box.querySelector('#' + id);
+      const val = box.querySelector('#' + id + '-v');
+      inp.oninput = () => {
+        const v = fn(inp.value);
+        val.textContent = v + suf;
         Memo.store.updateSettings({ [key]: v });
       };
     };
-    bindRange('memo-fs', 'fontSize', 'px', Number);
-    bindRange('memo-lh', 'lineHeight', '', parseFloat);
-    bindRange('memo-ls', 'letterSpacing', 'em', parseFloat);
-    bindRange('memo-cw', 'cardWidth', 'px', Number);
+    bindR('t-fs', 'fontSize', 'px', Number);
+    bindR('t-lh', 'lineHeight', '', parseFloat);
+    bindR('t-ls', 'letterSpacing', 'em', parseFloat);
+    bindR('t-cw', 'cardWidth', 'px', Number);
 
-    container.querySelectorAll('[data-ori]').forEach((b) => {
-      b.onclick = () => { Memo.store.updateSettings({ orientation: b.dataset.ori }); renderTypoTab(container); };
+    box.querySelectorAll('[data-paper]').forEach((b) => {
+      b.onclick = () => { Memo.store.updateSettings({ paperTexture: b.dataset.paper }); renderTypoDrawer(box); };
     });
-    container.querySelectorAll('[data-pm]').forEach((b) => {
-      b.onclick = () => { Memo.store.updateSettings({ pageMode: b.dataset.pm }); renderTypoTab(container); };
-    });
-    container.querySelector('#memo-tog-quote').onclick = () => {
-      Memo.store.updateSettings({ quoteHighlight: !s.quoteHighlight });
-      renderTypoTab(container);
-    };
-    container.querySelector('#memo-tog-italic').onclick = () => {
-      Memo.store.updateSettings({ keepItalic: !s.keepItalic });
-      renderTypoTab(container);
-    };
-    container.querySelector('#memo-tog-strike').onclick = () => {
-      Memo.store.updateSettings({ keepStrike: !s.keepStrike });
-      renderTypoTab(container);
-    };
+    box.querySelector('#t-pm').onclick = () => { Memo.store.updateSettings({ pageMode: s.pageMode === 'long' ? 'paged' : 'long' }); renderTypoDrawer(box); };
+    box.querySelector('#t-qh').onclick = () => { Memo.store.updateSettings({ quoteHighlight: !s.quoteHighlight }); renderTypoDrawer(box); };
+    box.querySelector('#t-it').onclick = () => { Memo.store.updateSettings({ keepItalic: !s.keepItalic }); renderTypoDrawer(box); };
+    box.querySelector('#t-st').onclick = () => { Memo.store.updateSettings({ keepStrike: !s.keepStrike }); renderTypoDrawer(box); };
 
-    container.querySelector('#memo-font-url-add').onclick = async () => {
-      const urlVal = container.querySelector('#memo-font-url').value;
+    box.querySelector('#t-furl-go').onclick = async () => {
       try {
-        const id = await Memo.fonts.addFontFromUrl(urlVal);
+        const id = await Memo.fonts.addFontFromUrl(box.querySelector('#t-furl').value);
         Memo.store.updateSettings({ fontBody: id });
-        toast('字体链接已安装', 'success');
-        renderTypoTab(container);
-      } catch (err) {
-        toast(err.message || '字体安装失败', 'error');
-      }
+        toast('字体已安装', 'success');
+      } catch (e) { toast(e.message, 'error'); }
     };
-    const fileInput = container.querySelector('#memo-font-file');
-    container.querySelector('#memo-font-file-btn').onclick = () => fileInput.click();
-    fileInput.onchange = async () => {
-      const file = fileInput.files?.[0];
-      if (!file) return;
+    const ff = box.querySelector('#t-ffile');
+    box.querySelector('#t-ffile-btn').onclick = () => ff.click();
+    ff.onchange = async () => {
+      if (!ff.files?.[0]) return;
       try {
-        const id = await Memo.fonts.addFontFromFile(file);
+        const id = await Memo.fonts.addFontFromFile(ff.files[0]);
         Memo.store.updateSettings({ fontBody: id });
-        toast('本地字体已安装：' + file.name, 'success');
-        renderTypoTab(container);
-      } catch (err) {
-        toast(err.message || '字体读取失败', 'error');
-      }
+        toast('本地字体已安装', 'success');
+      } catch (e) { toast(e.message, 'error'); }
     };
   }
 
-  /* ----- Tab 4: Metadata / Attribution ----- */
-  function renderMetaTab(container) {
+  /* ===== Drawer 3: Edit Text / Attribution / Privacy Masking ===== */
+  function renderEditDrawer(box) {
     const s = Memo.store.getSettings();
     const d = Memo.store.getDraft();
-    container.innerHTML = `
-      <div class="memo-field-row"><label>标题</label><input class="memo-input" id="m-title" value="${escapeHtml(d.title)}" placeholder="可选标题" /></div>
-      <div class="memo-field-row"><label>书名</label><input class="memo-input" id="m-book" value="${escapeHtml(d.bookName)}" placeholder="如：长夜行" /></div>
-      <div class="memo-field-row"><label>章名</label><input class="memo-input" id="m-chap" value="${escapeHtml(d.chapter)}" placeholder="如：第一章" /></div>
-      <div class="memo-field-row"><label>作者/角色</label><input class="memo-input" id="m-author" value="${escapeHtml(d.author)}" /></div>
-      <div class="memo-field-row"><label>日期</label><input class="memo-input" id="m-date" value="${escapeHtml(d.date)}" /></div>
 
-      <div class="memo-section-title">头像与水印</div>
-      <div class="memo-cat-row">
-        ${[['char', '角色头像'], ['user', '用户头像'], ['none', '不显示头像']].map(([k, lb]) =>
-          `<button type="button" class="memo-chip${s.avatarSource === k ? ' is-active' : ''}" data-av="${k}">${lb}</button>`
-        ).join('')}
-        <button type="button" class="memo-chip${s.showWatermark ? ' is-active' : ''}" id="m-wm-tog">显示水印</button>
-      </div>
-      ${s.showWatermark ? `<div class="memo-field-row"><label>水印文字</label><input class="memo-input" id="m-wm" value="${escapeHtml(s.watermarkText)}" /></div>` : ''}
-    `;
-
-    const bind = (id, key) => {
-      container.querySelector('#' + id).oninput = (e) => Memo.store.updateDraft({ [key]: e.target.value });
-    };
-    bind('m-title', 'title');
-    bind('m-book', 'bookName');
-    bind('m-chap', 'chapter');
-    bind('m-author', 'author');
-    bind('m-date', 'date');
-
-    container.querySelectorAll('[data-av]').forEach((b) => {
-      b.onclick = () => {
-        Memo.store.updateSettings({ avatarSource: b.dataset.av, showAvatar: b.dataset.av !== 'none' });
-        renderMetaTab(container);
-      };
-    });
-    container.querySelector('#m-wm-tog').onclick = () => {
-      Memo.store.updateSettings({ showWatermark: !s.showWatermark });
-      renderMetaTab(container);
-    };
-    const wmIn = container.querySelector('#m-wm');
-    if (wmIn) wmIn.oninput = (e) => Memo.store.updateSettings({ watermarkText: e.target.value });
-  }
-
-  /* ----- Tab 5: Privacy Masking ----- */
-  function renderMaskTab(container) {
-    const s = Memo.store.getSettings();
-    const d = Memo.store.getDraft();
-    container.innerHTML = `
-      <div class="memo-section-title">一键隐藏对象</div>
-      <div class="memo-cat-row">
-        <button type="button" class="memo-chip${s.maskChar ? ' is-active' : ''}" id="mk-char">打码角色名 (${escapeHtml(d.author || '无')})</button>
-        <button type="button" class="memo-chip${s.maskUser ? ' is-active' : ''}" id="mk-user">打码用户名 (${escapeHtml(d.userName || '无')})</button>
-      </div>
-
-      <div class="memo-section-title">打码样式</div>
-      <div class="memo-cat-row">
-        ${[['black', '圆角涂黑'], ['symbol', '██ 符号'], ['custom', '自定义词'], ['pixel', '像素小动物']].map(([k, lb]) =>
-          `<button type="button" class="memo-chip${s.maskStyle === k ? ' is-active' : ''}" data-ms="${k}">${lb}</button>`
-        ).join('')}
-      </div>
-
-      ${s.maskStyle === 'custom' ? `<div class="memo-field-row"><label>替换文字</label><input class="memo-input" id="mk-custom" value="${escapeHtml(s.maskCustomText)}" /></div>` : ''}
-      ${s.maskStyle === 'pixel' ? `
-        <div class="memo-cat-row">
-          ${Object.entries(Memo.typography.PIXEL_ICONS).map(([k, v]) =>
-            `<button type="button" class="memo-chip${s.maskPixelKind === k ? ' is-active' : ''}" data-px="${k}" style="display:inline-flex;align-items:center;gap:4px;">${v.svg}${v.label}</button>`
-          ).join('')}
+    let inner = '';
+    if (activeEditSub === 'text') {
+      inner = `
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <button type="button" class="memo-mini-btn" id="e-add">+ 新增段落</button>
+          ${d.entries.length ? '<button type="button" class="memo-mini-btn" id="e-clr" style="color:#f0948c;margin-left:auto;">清空草稿</button>' : ''}
         </div>
-      ` : ''}
-
-      <div class="memo-section-title">额外打码词（逗号或换行分隔）</div>
-      <textarea class="memo-textarea" id="mk-extra" placeholder="输入想隐藏的敏感词、地名、昵称…">${escapeHtml(s.maskExtraWords)}</textarea>
-    `;
-
-    container.querySelector('#mk-char').onclick = () => { Memo.store.updateSettings({ maskChar: !s.maskChar }); renderMaskTab(container); };
-    container.querySelector('#mk-user').onclick = () => { Memo.store.updateSettings({ maskUser: !s.maskUser }); renderMaskTab(container); };
-    container.querySelectorAll('[data-ms]').forEach((b) => {
-      b.onclick = () => { Memo.store.updateSettings({ maskStyle: b.dataset.ms }); renderMaskTab(container); };
-    });
-    container.querySelectorAll('[data-px]').forEach((b) => {
-      b.onclick = () => { Memo.store.updateSettings({ maskPixelKind: b.dataset.px }); renderMaskTab(container); };
-    });
-    const cu = container.querySelector('#mk-custom');
-    if (cu) cu.oninput = (e) => Memo.store.updateSettings({ maskCustomText: e.target.value });
-    container.querySelector('#mk-extra').oninput = (e) => Memo.store.updateSettings({ maskExtraWords: e.target.value });
-  }
-
-  /* ----- Tab 6: Export ----- */
-  function renderExportTab(container) {
-    const s = Memo.store.getSettings();
-    container.innerHTML = `
-      <div class="memo-section-title">导出清晰度</div>
-      <div class="memo-cat-row">
-        ${[[1, '普通 1x'], [2, '高清 2x (推荐)'], [3, '超清 3x']].map(([q, lb]) =>
-          `<button type="button" class="memo-chip${s.exportQuality === q ? ' is-active' : ''}" data-q="${q}">${lb}</button>`
-        ).join('')}
-        <button type="button" class="memo-chip${s.transparentBg ? ' is-active' : ''}" id="ex-trans">透明底 PNG</button>
-      </div>
-
-      <div class="memo-export-actions">
-        <button type="button" class="memo-btn-primary" id="ex-vault" style="grid-column:1 / -1;">存入酒馆匣（即将对接角色卡直推）</button>
-        <button type="button" class="memo-btn-secondary" id="ex-download">下载到本地 PNG</button>
-        <button type="button" class="memo-btn-secondary" id="ex-popup">弹图长按保存</button>
-        <button type="button" class="memo-btn-secondary" id="ex-copy" style="grid-column:1 / -1;">复制当前图到剪贴板</button>
-      </div>
-
-      <div class="memo-export-list" id="memo-export-list">
-        ${exportedFiles.map((f, idx) => `
-          <div class="memo-export-row">
-            <span>${escapeHtml(f.name)}</span>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="memo-mini-btn" data-dl="${idx}">下载</button>
-              <button type="button" class="memo-mini-btn" data-vw="${idx}">长按原图</button>
+        ${d.entries.map((e, i) => `
+          <div class="memo-entry-box" data-eid="${e.id}">
+            <div class="memo-entry-box-head">
+              <span>第 ${i + 1} 段</span>
+              <div style="display:flex;gap:5px;">
+                ${i > 0 ? `<button type="button" class="memo-mini-btn" data-act="join">${e.join === 'divider' ? '✦ 分隔' : '衔接'}</button>` : ''}
+                ${i > 0 ? '<button type="button" class="memo-mini-btn" data-act="up">↑</button>' : ''}
+                ${i < d.entries.length - 1 ? '<button type="button" class="memo-mini-btn" data-act="down">↓</button>' : ''}
+                <button type="button" class="memo-mini-btn" data-act="del" style="color:#f0948c;">删</button>
+              </div>
             </div>
+            <textarea class="memo-textarea" data-act="edit">${escapeHtml(e.text)}</textarea>
           </div>
         `).join('')}
+      `;
+    } else if (activeEditSub === 'meta') {
+      inner = `
+        <div class="memo-form-row"><label>书名</label><input class="memo-input" id="m-book" value="${escapeHtml(d.bookName)}" placeholder="书名或标题" /></div>
+        <div class="memo-form-row"><label>章名</label><input class="memo-input" id="m-chap" value="${escapeHtml(d.chapter)}" placeholder="可选章节名" /></div>
+        <div class="memo-form-row"><label>角色/作者</label><input class="memo-input" id="m-author" value="${escapeHtml(d.author)}" /></div>
+        <div class="memo-form-row"><label>日期</label><input class="memo-input" id="m-date" value="${escapeHtml(d.date)}" /></div>
+        <div class="memo-hrow" style="margin:10px 0;">
+          ${[['char', '角色头像'], ['user', '用户头像'], ['none', '无头像']].map(([k, lb]) =>
+            `<button type="button" class="memo-dchip${s.avatarSource === k ? ' is-active' : ''}" data-av="${k}">${lb}</button>`
+          ).join('')}
+          <button type="button" class="memo-dchip${s.showWatermark ? ' is-active' : ''}" id="m-wm-tog">水印</button>
+        </div>
+        ${s.showWatermark ? `<div class="memo-form-row"><label>水印文字</label><input class="memo-input" id="m-wm" value="${escapeHtml(s.watermarkText)}" /></div>` : ''}
+      `;
+    } else {
+      inner = `
+        <div class="memo-hrow" style="margin-bottom:12px;">
+          <button type="button" class="memo-dchip${s.maskChar ? ' is-active' : ''}" id="mk-c">打码角色名</button>
+          <button type="button" class="memo-dchip${s.maskUser ? ' is-active' : ''}" id="mk-u">打码用户名</button>
+        </div>
+        <div class="memo-hrow" style="margin-bottom:12px;">
+          ${[['black', '涂黑块'], ['symbol', '██符号'], ['custom', '自定义词'], ['pixel', '像素小动物']].map(([k, lb]) =>
+            `<button type="button" class="memo-dchip${s.maskStyle === k ? ' is-active' : ''}" data-ms="${k}">${lb}</button>`
+          ).join('')}
+        </div>
+        ${s.maskStyle === 'custom' ? `<div class="memo-form-row"><label>替换词</label><input class="memo-input" id="mk-cu" value="${escapeHtml(s.maskCustomText)}" /></div>` : ''}
+        ${s.maskStyle === 'pixel' ? `
+          <div class="memo-hrow" style="margin-bottom:10px;">
+            ${Object.entries(Memo.typography.PIXEL_ICONS).map(([k, v]) =>
+              `<button type="button" class="memo-dchip${s.maskPixelKind === k ? ' is-active' : ''}" data-px="${k}" style="display:inline-flex;align-items:center;gap:5px;">${v.svg}${v.label}</button>`
+            ).join('')}
+          </div>
+        ` : ''}
+        <textarea class="memo-textarea" id="mk-ex" placeholder="额外打码词（逗号或换行分隔）">${escapeHtml(s.maskExtraWords)}</textarea>
+      `;
+    }
+
+    box.innerHTML = `
+      <div class="memo-subtabs">
+        ${[['text', '正文草稿'], ['meta', '出处信息'], ['mask', '隐私打码']].map(([k, lb]) =>
+          `<button type="button" class="memo-dchip${activeEditSub === k ? ' is-active' : ''}" data-sub="${k}" style="padding:6px 14px;font-size:12px;">${lb}</button>`
+        ).join('')}
       </div>
+      ${inner}
     `;
 
-    container.querySelectorAll('[data-q]').forEach((b) => {
-      b.onclick = () => { Memo.store.updateSettings({ exportQuality: Number(b.dataset.q) }); renderExportTab(container); };
+    box.querySelectorAll('[data-sub]').forEach((b) => {
+      b.onclick = () => { activeEditSub = b.dataset.sub; renderEditDrawer(box); };
     });
-    container.querySelector('#ex-trans').onclick = () => {
-      Memo.store.updateSettings({ transparentBg: !s.transparentBg });
-      renderExportTab(container);
-    };
-    container.querySelector('#ex-vault').onclick = () => runExport('vault');
-    container.querySelector('#ex-download').onclick = () => runExport('download');
-    container.querySelector('#ex-popup').onclick = () => runExport('popup');
-    container.querySelector('#ex-copy').onclick = () => runExport('copy');
 
-    container.querySelectorAll('[data-dl]').forEach((b) => {
-      b.onclick = () => {
-        const f = exportedFiles[Number(b.dataset.dl)];
-        if (f) Memo.exporter.triggerAnchorDownload(f.url, f.name);
-      };
+    if (activeEditSub === 'text') {
+      box.querySelector('#e-add').onclick = () => { Memo.store.addEntry('在这里输入文字…'); renderEditDrawer(box); };
+      const clr = box.querySelector('#e-clr');
+      if (clr) clr.onclick = () => { Memo.store.clearEntries(); renderEditDrawer(box); };
+      box.querySelectorAll('.memo-entry-box').forEach((eb) => {
+        const id = eb.dataset.eid;
+        eb.querySelector('textarea').oninput = (ev) => Memo.store.updateEntryText(id, ev.target.value);
+        eb.querySelectorAll('button[data-act]').forEach((btn) => {
+          btn.onclick = () => {
+            const a = btn.dataset.act;
+            if (a === 'del') Memo.store.removeEntry(id);
+            else if (a === 'up') Memo.store.moveEntry(id, -1);
+            else if (a === 'down') Memo.store.moveEntry(id, 1);
+            else if (a === 'join') Memo.store.toggleEntryJoin(id);
+            renderEditDrawer(box);
+          };
+        });
+      });
+    } else if (activeEditSub === 'meta') {
+      box.querySelector('#m-book').oninput = (e) => Memo.store.updateDraft({ bookName: e.target.value });
+      box.querySelector('#m-chap').oninput = (e) => Memo.store.updateDraft({ chapter: e.target.value });
+      box.querySelector('#m-author').oninput = (e) => Memo.store.updateDraft({ author: e.target.value });
+      box.querySelector('#m-date').oninput = (e) => Memo.store.updateDraft({ date: e.target.value });
+      box.querySelectorAll('[data-av]').forEach((b) => {
+        b.onclick = () => { Memo.store.updateSettings({ avatarSource: b.dataset.av, showAvatar: b.dataset.av !== 'none' }); renderEditDrawer(box); };
+      });
+      box.querySelector('#m-wm-tog').onclick = () => { Memo.store.updateSettings({ showWatermark: !s.showWatermark }); renderEditDrawer(box); };
+      const wm = box.querySelector('#m-wm');
+      if (wm) wm.oninput = (e) => Memo.store.updateSettings({ watermarkText: e.target.value });
+    } else {
+      box.querySelector('#mk-c').onclick = () => { Memo.store.updateSettings({ maskChar: !s.maskChar }); renderEditDrawer(box); };
+      box.querySelector('#mk-u').onclick = () => { Memo.store.updateSettings({ maskUser: !s.maskUser }); renderEditDrawer(box); };
+      box.querySelectorAll('[data-ms]').forEach((b) => { b.onclick = () => { Memo.store.updateSettings({ maskStyle: b.dataset.ms }); renderEditDrawer(box); }; });
+      box.querySelectorAll('[data-px]').forEach((b) => { b.onclick = () => { Memo.store.updateSettings({ maskPixelKind: b.dataset.px }); renderEditDrawer(box); }; });
+      const cu = box.querySelector('#mk-cu');
+      if (cu) cu.oninput = (e) => Memo.store.updateSettings({ maskCustomText: e.target.value });
+      box.querySelector('#mk-ex').oninput = (e) => Memo.store.updateSettings({ maskExtraWords: e.target.value });
+    }
+  }
+
+  /* ===== Drawer 4: Export / Save ===== */
+  function renderSaveDrawer(box) {
+    const s = Memo.store.getSettings();
+    box.innerHTML = `
+      <div class="memo-drawer-sec">
+        <h4>清晰度与透明底</h4>
+        <div class="memo-hrow">
+          <button type="button" class="memo-dchip${s.exportQuality === 2 ? ' is-active' : ''}" data-q="2">高清 2x</button>
+          <button type="button" class="memo-dchip${s.exportQuality === 3 ? ' is-active' : ''}" data-q="3">超清 3x</button>
+          <button type="button" class="memo-dchip${s.transparentBg ? ' is-active' : ''}" id="sv-trans">透明底 PNG</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+        <button type="button" class="memo-pill-btn is-primary" id="sv-vault" style="grid-column:1 / -1;">存入酒馆匣（角色卡直推即将接入）</button>
+        <button type="button" class="memo-pill-btn" id="sv-dl">下载到本地</button>
+        <button type="button" class="memo-pill-btn" id="sv-pop">弹图长按保存</button>
+        <button type="button" class="memo-pill-btn" id="sv-cp" style="grid-column:1 / -1;">复制到剪贴板</button>
+      </div>
+    `;
+    box.querySelectorAll('[data-q]').forEach((b) => {
+      b.onclick = () => { Memo.store.updateSettings({ exportQuality: Number(b.dataset.q) }); renderSaveDrawer(box); };
     });
-    container.querySelectorAll('[data-vw]').forEach((b) => {
-      b.onclick = () => {
-        const f = exportedFiles[Number(b.dataset.vw)];
-        if (f) Memo.exporter.openLongPressViewer(f.url, f.name);
-      };
-    });
+    box.querySelector('#sv-trans').onclick = () => {
+      Memo.store.updateSettings({ transparentBg: !s.transparentBg });
+      renderSaveDrawer(box);
+    };
+    box.querySelector('#sv-vault').onclick = () => runExport('vault');
+    box.querySelector('#sv-dl').onclick = () => runExport('download');
+    box.querySelector('#sv-pop').onclick = () => runExport('popup');
+    box.querySelector('#sv-cp').onclick = () => runExport('copy');
   }
 
   async function runExport(mode) {
     if (isExporting || !isOpen()) return;
     const cardEls = Array.from(overlayEl.querySelectorAll('#memo-stage-cards .memo-card'));
     if (!cardEls.length) return;
-
     isExporting = true;
     const s = Memo.store.getSettings();
     const d = Memo.store.getDraft();
-    const baseName = Memo.exporter.sanitizeFilename(d.title || d.bookName || d.author || 'Memo书摘');
+    const baseName = Memo.exporter.sanitizeFilename(d.bookName || d.title || d.author || 'Memo书摘');
 
     try {
-      toast('正在生成高清书摘图…', 'info');
+      toast('正在生成高清图片…', 'info');
       revokeExports();
-      let anyReduced = false;
-
       for (let i = 0; i < cardEls.length; i++) {
         const res = await Memo.exporter.renderCardElementToBlob(cardEls[i], { quality: s.exportQuality });
-        if (res.reduced) anyReduced = true;
         const suffix = cardEls.length > 1 ? `-${String(i + 1).padStart(2, '0')}` : '';
         const name = `${baseName}${suffix}.png`;
         const url = host.URL.createObjectURL(res.blob);
         exportedFiles.push({ name, url, blob: res.blob });
       }
-
-      if (activeTab === 'export') renderTab();
-
       if (mode === 'vault') {
-        await Memo.exporter.pushBlobToSTVault(exportedFiles[0].blob, {
-          charName: d.author,
-          filename: exportedFiles[0].name
-        });
-        // Show long-press viewer as temporary preview until Phase 5 bridge lands
+        await Memo.exporter.pushBlobToSTVault(exportedFiles[0].blob, { charName: d.author, filename: exportedFiles[0].name });
         Memo.exporter.openLongPressViewer(exportedFiles[0].url, exportedFiles[0].name);
       } else if (mode === 'popup') {
         Memo.exporter.openLongPressViewer(exportedFiles[0].url, exportedFiles[0].name);
@@ -684,14 +537,9 @@
       } else {
         for (let i = 0; i < exportedFiles.length; i++) {
           Memo.exporter.triggerAnchorDownload(exportedFiles[i].url, exportedFiles[i].name);
-          if (i + 1 < exportedFiles.length) {
-            await new Promise((r) => host.setTimeout(r, 250));
-          }
+          if (i + 1 < exportedFiles.length) await new Promise((r) => host.setTimeout(r, 250));
         }
-        toast(
-          `已生成 ${exportedFiles.length} 张 PNG` + (anyReduced ? '（已自动适配手机画布上限防闪退）' : ''),
-          'success'
-        );
+        toast(`已保存 ${exportedFiles.length} 张 PNG`, 'success');
       }
     } catch (err) {
       toast('导出失败：' + (err?.message || err), 'error');
@@ -706,8 +554,4 @@
 
   onCleanup(close);
 
-  Memo.editor = {
-    open,
-    close,
-    isOpen
-  };
+  Memo.editor = { open, close, isOpen };

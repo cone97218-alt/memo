@@ -1,6 +1,6 @@
 {
   "name": "memo-excerpt",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "SillyTavern 书摘插件（统一 CSS 结构 + 翻页阅读点句连选 + 远程热更新）",
   "type": "module",
   "scripts": {

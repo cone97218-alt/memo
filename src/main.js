@@ -28,12 +28,6 @@
       item.tabIndex = 0;
       item.innerHTML = `<i class="fa-fw fa-solid fa-bookmark extensionsMenuExtensionButton" aria-hidden="true"></i><span>Memo 书摘</span>`;
       item.onclick = () => Memo.editor.open();
-      item.onkeydown = (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          Memo.editor.open();
-        }
-      };
       menu.appendChild(item);
     };
 
@@ -50,9 +44,7 @@
   function bindSTEvents() {
     const ctx = getSTContext();
     if (!ctx || !ctx.eventSource || !ctx.eventTypes) return;
-    const onChatChanged = () => {
-      Memo.store.syncMetaFromCurrentChat(false);
-    };
+    const onChatChanged = () => Memo.store.syncMetaFromCurrentChat(false);
     const ev = ctx.eventTypes.CHAT_CHANGED;
     if (ev) {
       ctx.eventSource.on(ev, onChatChanged);
@@ -66,12 +58,11 @@
     const api = {
       version: Memo.VERSION,
       buildHash: Memo.BUILD_HASH,
-      open: (tab) => Memo.editor.open(tab),
+      open: () => Memo.editor.open(),
       close: () => Memo.editor.close(),
-      openSentencePicker: (mesEl) => Memo.picker.openSentencePicker(mesEl),
       addExcerpt: (text, meta) => Memo.store.addEntry(text, meta),
       getDraft: () => Memo.store.getDraft(),
-      getTemplates: () => Memo.templates.BUILTIN_TEMPLATES.map((t) => ({ id: t.id, name: t.name, category: t.category }))
+      getTemplates: () => Memo.templates.BUILTIN_TEMPLATES.map((t) => ({ id: t.id, name: t.name }))
     };
     host.MemoExcerpt = api;
     onCleanup(() => {

@@ -1,17 +1,75 @@
-  const { host, doc, listen, onCleanup, toast, escapeHtml, isReadPluginActive } = Memo.env;
+  const { host, doc, listen, onCleanup, toast } = Memo.env;
 
-  /* =========================================================
-   * 1. Normal Chat Mode: Floating Selection Bubble (ShadowDOM)
-   * ========================================================= */
   let bubbleHost = null;
   let bubbleShadow = null;
-  let selectionTimer = null;
-  let undoTimer = null;
-  let currentSelectionText = '';
-  let currentSourceMes = null;
-  let lastAddedEntryId = '';
-  let isTouchPointer = false;
+  let anchorBanner = null;
+  let basketPill = null;
 
+  let selectionTimer = null;
+  let isTouchPointer = false;
+  let currentSelectionText = '';
+  let currentRange = null;
+  let currentSourceMes = null;
+
+  // Two-point selection anchor (like book-excerpt's 「两点选线」)
+  let startAnchor = null; // { node, offset, mesEl }
+
+  /* =========================================================
+   * 1. Prose Extractor (preserves *italic* and ~~strike~~)
+   * ========================================================= */
+  function extractProseWithMarkdown(rootEl) {
+    const parts = [];
+    const OMIT = 'script,style,noscript,template,button,input,textarea,select,svg,.mes_buttons,.mes_edit_buttons,.mes_reasoning,.mes_reasoning_details,.mes_edit_area,[hidden],[aria-hidden="true"]';
+    const BLOCK = /^(p|div|li|blockquote|h[1-6]|section|article|tr)$/i;
+
+    function pushNewline() {
+      if (parts.length && !parts[parts.length - 1].endsWith('\n')) parts.push('\n');
+    }
+
+    function walk(node) {
+      if (!node) return;
+      if (node.nodeType === 3) {
+        if (node.data) parts.push(node.data);
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      if (node.matches && node.matches(OMIT)) return;
+      const tag = node.tagName.toLowerCase();
+      if (tag === 'br') { parts.push('\n'); return; }
+      if (tag === 'em' || tag === 'i') {
+        const inner = node.textContent.trim();
+        if (inner) parts.push('*' + inner + '*');
+        return;
+      }
+      if (tag === 'del' || tag === 's' || tag === 'strike') {
+        const inner = node.textContent.trim();
+        if (inner) parts.push('~~' + inner + '~~');
+        return;
+      }
+      const isBlock = BLOCK.test(tag);
+      if (isBlock) pushNewline();
+      for (const child of node.childNodes) walk(child);
+      if (isBlock) pushNewline();
+    }
+
+    walk(rootEl);
+    return parts.join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  function extractFormattedRangeText(range) {
+    try {
+      const frag = range.cloneContents();
+      const div = doc.createElement('div');
+      div.appendChild(frag);
+      return extractProseWithMarkdown(div);
+    } catch (_) {
+      return range.toString().trim();
+    }
+  }
+
+  /* =========================================================
+   * 2. Compact WeRead-Style Floating Selection Bar
+   * ========================================================= */
   function ensureBubble() {
     if (bubbleHost && bubbleHost.isConnected) return;
     bubbleHost = doc.createElement('div');
@@ -21,23 +79,24 @@
     bubbleShadow.innerHTML = `
       <style>
         :host { all: initial; }
-        .pill {
+        .bar {
           display: flex;
           align-items: center;
           gap: 2px;
-          padding: 3px;
+          padding: 4px;
           border-radius: 999px;
-          background: rgba(24, 26, 31, 0.94);
+          background: rgba(24, 24, 27, 0.94);
           border: 1px solid rgba(255, 255, 255, 0.14);
-          box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
-          backdrop-filter: blur(10px);
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
           font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
         }
         button {
           appearance: none;
           border: 0;
           background: transparent;
-          color: #f4f1ea;
+          color: #f3f1ec;
           font-size: 13px;
           font-weight: 500;
           padding: 6px 12px;
@@ -45,102 +104,189 @@
           cursor: pointer;
           white-space: nowrap;
           line-height: 1.2;
+          transition: background 0.14s;
         }
         button:hover, button:active {
           background: rgba(255, 255, 255, 0.14);
         }
-        #btn-add {
-          color: #f5d393;
+        #btn-card {
+          color: #f2cf8d;
+          font-weight: 600;
         }
         .sep {
           width: 1px;
-          height: 14px;
+          height: 13px;
           background: rgba(255, 255, 255, 0.16);
         }
       </style>
-      <div class="pill">
-        <button id="btn-add" type="button">+ 摘录</button>
+      <div class="bar">
+        <button id="btn-card" type="button">书摘</button>
         <span class="sep"></span>
-        <button id="btn-open" type="button">打开书摘</button>
+        <button id="btn-collect" type="button">+ 收集</button>
+        <span class="sep"></span>
+        <button id="btn-anchor" type="button">设为开头</button>
       </div>
     `;
 
-    const preventLose = (e) => {
+    const stop = (e) => {
       if (e.cancelable) e.preventDefault();
       e.stopPropagation();
     };
-    bubbleShadow.addEventListener('mousedown', preventLose);
+    bubbleShadow.addEventListener('mousedown', stop);
     bubbleShadow.addEventListener('pointerdown', (e) => e.stopPropagation());
     bubbleShadow.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    bubbleShadow.getElementById('btn-add').addEventListener('click', (e) => {
+    // Direct open card with this selection
+    bubbleShadow.getElementById('btn-card').addEventListener('click', (e) => {
       e.stopPropagation();
-      clearTimeout(undoTimer);
-      if (lastAddedEntryId) {
-        Memo.store.removeEntry(lastAddedEntryId);
-        lastAddedEntryId = '';
-        hideBubble();
-        toast('已撤销该条摘录', 'info');
-        return;
-      }
-      if (!currentSelectionText) {
-        hideBubble();
-        return;
-      }
+      if (!currentSelectionText) { hideBubble(); return; }
       const sourceChar = currentSourceMes?.querySelector('.name_text')?.textContent?.trim() || '';
       const mesId = currentSourceMes?.getAttribute('mesid') || null;
-      const ent = Memo.store.addEntry(currentSelectionText, { sourceChar, mesId });
-      if (ent) {
-        lastAddedEntryId = ent.id;
-        currentSelectionText = '';
-        bubbleShadow.getElementById('btn-add').textContent = '已收录 · 撤销';
-        try { doc.getSelection()?.removeAllRanges(); } catch (_) {}
-        undoTimer = setTimeout(hideBubble, 2800);
-      }
-    });
-
-    bubbleShadow.getElementById('btn-open').addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (currentSelectionText && !lastAddedEntryId) {
-        const sourceChar = currentSourceMes?.querySelector('.name_text')?.textContent?.trim() || '';
-        const mesId = currentSourceMes?.getAttribute('mesid') || null;
+      // If basket already has items, append; otherwise set as clean single excerpt
+      if (Memo.store.getDraft().entries.length > 0) {
         Memo.store.addEntry(currentSelectionText, { sourceChar, mesId });
-        try { doc.getSelection()?.removeAllRanges(); } catch (_) {}
+      } else {
+        Memo.store.setSingleEntry(currentSelectionText, { sourceChar, mesId });
       }
+      clearStartAnchor();
+      try { doc.getSelection()?.removeAllRanges(); } catch (_) {}
       hideBubble();
       Memo.editor.open();
+    });
+
+    // Add to multi-excerpt basket without leaving reading
+    bubbleShadow.getElementById('btn-collect').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!currentSelectionText) { hideBubble(); return; }
+      const sourceChar = currentSourceMes?.querySelector('.name_text')?.textContent?.trim() || '';
+      const mesId = currentSourceMes?.getAttribute('mesid') || null;
+      Memo.store.addEntry(currentSelectionText, { sourceChar, mesId });
+      clearStartAnchor();
+      try { doc.getSelection()?.removeAllRanges(); } catch (_) {}
+      hideBubble();
+      syncBasketPill();
+      toast(`已收集第 ${Memo.store.getDraft().entries.length} 段，可继续选字或点右下角「书摘篮」出图`, 'success');
+    });
+
+    // Two-point range selection: 设为开头 / 设为结尾
+    bubbleShadow.getElementById('btn-anchor').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!currentRange) { hideBubble(); return; }
+
+      if (!startAnchor) {
+        startAnchor = {
+          node: currentRange.startContainer,
+          offset: currentRange.startOffset,
+          mesEl: currentSourceMes
+        };
+        try { doc.getSelection()?.removeAllRanges(); } catch (_) {}
+        hideBubble();
+        showAnchorBanner();
+        return;
+      }
+
+      // Complete two-point range!
+      try {
+        const merged = doc.createRange();
+        const cmp = startAnchor.node.compareDocumentPosition(currentRange.endContainer);
+        if (cmp & Node.DOCUMENT_POSITION_PRECEDING) {
+          // User selected end before start -> swap gracefully
+          merged.setStart(currentRange.startContainer, currentRange.startOffset);
+          merged.setEnd(startAnchor.node, startAnchor.offset);
+        } else {
+          merged.setStart(startAnchor.node, startAnchor.offset);
+          merged.setEnd(currentRange.endContainer, currentRange.endOffset);
+        }
+        const sel = doc.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(merged);
+        clearStartAnchor();
+        checkSelection();
+      } catch (_) {
+        clearStartAnchor();
+        toast('起止点不在同一对话区域，请重新设置开头', 'warning');
+      }
     });
 
     doc.body.appendChild(bubbleHost);
   }
 
+  function showAnchorBanner() {
+    if (!anchorBanner || !anchorBanner.isConnected) {
+      anchorBanner = doc.createElement('div');
+      anchorBanner.id = 'memo-anchor-banner';
+      anchorBanner.style.cssText = [
+        'position:fixed', 'left:50%', 'bottom:max(20px, env(safe-area-inset-bottom))',
+        'transform:translateX(-50%)', 'z-index:2147483644',
+        'display:flex', 'align-items:center', 'gap:10px',
+        'padding:8px 14px', 'border-radius:999px',
+        'background:rgba(24,24,27,0.94)', 'color:#f3f1ec',
+        'border:1px solid rgba(242,207,141,0.45)',
+        'box-shadow:0 8px 24px rgba(0,0,0,0.35)',
+        'font-size:12px', 'font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif',
+        'white-space:nowrap'
+      ].join(';');
+      anchorBanner.innerHTML = `<span style="color:#f2cf8d;">已设开头</span><span>请选中结尾几个字，点「设为结尾」</span>`;
+      const cancel = doc.createElement('button');
+      cancel.type = 'button';
+      cancel.textContent = '取消';
+      cancel.style.cssText = 'border:0;background:rgba(255,255,255,0.14);color:#fff;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;';
+      cancel.onclick = clearStartAnchor;
+      anchorBanner.appendChild(cancel);
+      doc.body.appendChild(anchorBanner);
+    }
+    anchorBanner.style.display = 'flex';
+  }
+
+  function clearStartAnchor() {
+    startAnchor = null;
+    if (anchorBanner) anchorBanner.style.display = 'none';
+  }
+
+  function syncBasketPill() {
+    const count = Memo.store.getDraft().entries.length;
+    if (count <= 0) {
+      if (basketPill) basketPill.style.display = 'none';
+      return;
+    }
+    if (!basketPill || !basketPill.isConnected) {
+      basketPill = doc.createElement('button');
+      basketPill.id = 'memo-basket-pill';
+      basketPill.type = 'button';
+      basketPill.style.cssText = [
+        'position:fixed', 'right:16px', 'bottom:max(72px, calc(env(safe-area-inset-bottom) + 56px))',
+        'z-index:2147483630', 'border:1px solid rgba(242,207,141,0.45)',
+        'background:rgba(24,24,27,0.92)', 'color:#f2cf8d',
+        'border-radius:999px', 'padding:8px 14px', 'font-size:13px', 'font-weight:600',
+        'box-shadow:0 6px 20px rgba(0,0,0,0.32)', 'backdrop-filter:blur(10px)',
+        'cursor:pointer', 'font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif'
+      ].join(';');
+      basketPill.onclick = () => Memo.editor.open();
+      doc.body.appendChild(basketPill);
+    }
+    basketPill.textContent = `书摘篮 (${count})`;
+    basketPill.style.display = Memo.editor.isOpen() ? 'none' : 'inline-flex';
+  }
+
   function hideBubble() {
-    clearTimeout(undoTimer);
-    lastAddedEntryId = '';
     currentSelectionText = '';
+    currentRange = null;
     currentSourceMes = null;
     if (bubbleHost) bubbleHost.style.display = 'none';
   }
 
-  function extractFormattedRangeText(range) {
-    const frag = range.cloneContents();
-    const div = doc.createElement('div');
-    div.appendChild(frag);
-    return extractProseWithMarkdown(div);
-  }
-
   function checkSelection() {
-    if (Memo.env.isDisposed() || Memo.editor.isOpen() || isSentencePickerOpen()) return;
+    if (Memo.env.isDisposed() || Memo.editor.isOpen()) return;
     const sel = doc.getSelection();
     if (!sel || !sel.rangeCount || sel.isCollapsed) {
-      if (!lastAddedEntryId) hideBubble();
+      hideBubble();
       return;
     }
     const range = sel.getRangeAt(0);
     const toEl = (n) => (n && n.nodeType === 1 ? n : n?.parentElement);
-    const startMesText = toEl(range.startContainer)?.closest?.('#chat .mes_text');
-    const endMesText = toEl(range.endContainer)?.closest?.('#chat .mes_text');
-    if (!startMesText || startMesText !== endMesText) {
+    const startMes = toEl(range.startContainer)?.closest?.('#chat .mes');
+    const endMes = toEl(range.endContainer)?.closest?.('#chat .mes');
+    if (!startMes || !endMes) {
       hideBubble();
       return;
     }
@@ -155,13 +301,11 @@
     if (rect.width === 0 && rect.height === 0) return;
 
     ensureBubble();
-    clearTimeout(undoTimer);
-    lastAddedEntryId = '';
     currentSelectionText = text;
-    currentSourceMes = startMesText.closest('.mes');
+    currentRange = range.cloneRange();
+    currentSourceMes = startMes;
 
-    const count = Memo.store.getDraft().entries.length;
-    bubbleShadow.getElementById('btn-add').textContent = `+ 摘录 (${count + 1})`;
+    bubbleShadow.getElementById('btn-anchor').textContent = startAnchor ? '设为结尾' : '设为开头';
     bubbleHost.style.display = 'block';
 
     const box = bubbleHost.getBoundingClientRect();
@@ -171,7 +315,6 @@
     const vw = vv?.width || host.innerWidth;
     const vh = vv?.height || host.innerHeight;
 
-    // On touch devices, place BELOW selection to avoid native iOS/Android copy/search bar above
     let targetX = rect.left + rect.width / 2 - box.width / 2;
     let targetY;
     if (isTouchPointer) {
@@ -194,294 +337,28 @@
 
   function queueCheckSelection() {
     clearTimeout(selectionTimer);
-    selectionTimer = setTimeout(checkSelection, isTouchPointer ? 90 : 50);
+    selectionTimer = setTimeout(checkSelection, isTouchPointer ? 85 : 45);
   }
 
-  /* =========================================================
-   * 2. Prose Extractor (preserves *italic* and ~~strike~~)
-   * ========================================================= */
-  function extractProseWithMarkdown(rootEl) {
-    const parts = [];
-    const OMIT = 'script,style,noscript,template,button,input,textarea,select,svg,.mes_buttons,.mes_edit_buttons,.mes_reasoning,.mes_reasoning_details,.mes_edit_area,[hidden],[aria-hidden="true"]';
-    const BLOCK = /^(p|div|li|blockquote|h[1-6]|section|article|tr)$/i;
-
-    function pushNewline() {
-      if (parts.length && !parts[parts.length - 1].endsWith('\n')) {
-        parts.push('\n');
-      }
-    }
-
-    function walk(node) {
-      if (!node) return;
-      if (node.nodeType === 3) {
-        if (node.data) parts.push(node.data);
-        return;
-      }
-      if (node.nodeType !== 1) return;
-      if (node.matches && node.matches(OMIT)) return;
-      const tag = node.tagName.toLowerCase();
-      if (tag === 'br') {
-        parts.push('\n');
-        return;
-      }
-      if (tag === 'em' || tag === 'i') {
-        const inner = node.textContent.trim();
-        if (inner) parts.push('*' + inner + '*');
-        return;
-      }
-      if (tag === 'del' || tag === 's' || tag === 'strike') {
-        const inner = node.textContent.trim();
-        if (inner) parts.push('~~' + inner + '~~');
-        return;
-      }
-      const isBlock = BLOCK.test(tag);
-      if (isBlock) pushNewline();
-      for (const child of node.childNodes) walk(child);
-      if (isBlock) pushNewline();
-    }
-
-    walk(rootEl);
-    return parts
-      .join('')
-      .replace(/[ \t]+\n/g, '\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-  }
-
-  /* =========================================================
-   * 3. Reading-Mode Exclusive: Tap-Sentence Range Picker
-   * ========================================================= */
-  let pickerOverlay = null;
-
-  function isSentencePickerOpen() {
-    return Boolean(pickerOverlay && pickerOverlay.isConnected);
-  }
-
-  function findBestVisibleMessage() {
-    const chat = doc.getElementById('chat');
-    if (!chat) return null;
-    const messages = Array.from(chat.querySelectorAll('.mes')).filter((m) => m.querySelector('.mes_text'));
-    if (!messages.length) return null;
-
-    const cx = host.innerWidth / 2;
-    const cy = host.innerHeight / 2;
-
-    // Prefer message currently overlapping viewport center (works for both vertical scroll & horizontal paginated `read`)
-    let best = null;
-    let bestDist = Infinity;
-    for (const m of messages) {
-      const r = m.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
-      if (r.left <= cx && r.right >= cx && r.top <= cy && r.bottom >= cy) {
-        return m;
-      }
-      const mx = (r.left + r.right) / 2;
-      const my = (r.top + r.bottom) / 2;
-      const d = Math.hypot(mx - cx, my - cy);
-      if (d < bestDist) {
-        bestDist = d;
-        best = m;
-      }
-    }
-    return best || messages[messages.length - 1];
-  }
-
-  function closeSentencePicker() {
-    if (pickerOverlay) {
-      pickerOverlay.remove();
-      pickerOverlay = null;
-    }
-  }
-
-  function openSentencePicker(targetMesEl) {
-    hideBubble();
-    closeSentencePicker();
-
-    const mesEl = targetMesEl || findBestVisibleMessage();
-    if (!mesEl) {
-      toast('当前聊天中没有可摘录的正文消息', 'warning');
-      return;
-    }
-
-    const mesText = mesEl.querySelector('.mes_text');
-    const rawProse = mesText ? extractProseWithMarkdown(mesText) : '';
-    const sentences = Memo.typography.splitIntoSentences(rawProse);
-
-    if (!sentences.length) {
-      toast('该条消息没有可拆分的正文句子', 'warning');
-      return;
-    }
-
-    const sourceChar = mesEl.querySelector('.name_text')?.textContent?.trim() || '';
-    const mesId = mesEl.getAttribute('mesid') || null;
-    const selectedIndices = new Set();
-    let anchorStart = null;
-
-    const overlay = doc.createElement('div');
-    overlay.id = 'memo-sentence-picker';
-    overlay.className = 'memo-picker-overlay';
-    overlay.innerHTML = `
-      <div class="memo-picker-sheet">
-        <div class="memo-picker-head">
-          <div class="memo-picker-title-wrap">
-            <span class="memo-picker-title">点句连选</span>
-            <span class="memo-picker-hint" id="memo-picker-hint">点第 1 句设开头，点第 2 句自动连选中间</span>
-          </div>
-          <button type="button" class="memo-icon-btn" id="memo-picker-close" aria-label="关闭">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-        <div class="memo-picker-body" id="memo-picker-body"></div>
-        <div class="memo-picker-foot">
-          <div class="memo-picker-foot-left">
-            <button type="button" class="memo-btn-ghost" id="memo-picker-all">全选</button>
-            <button type="button" class="memo-btn-ghost" id="memo-picker-clear">重置</button>
-            <span class="memo-picker-count" id="memo-picker-count">已选 0 句</span>
-          </div>
-          <div class="memo-picker-foot-right">
-            <button type="button" class="memo-btn-secondary" id="memo-picker-add">+ 收进草稿</button>
-            <button type="button" class="memo-btn-primary" id="memo-picker-go">立即出图</button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    const bodyEl = overlay.querySelector('#memo-picker-body');
-    const countEl = overlay.querySelector('#memo-picker-count');
-    const hintEl = overlay.querySelector('#memo-picker-hint');
-
-    // Render grouped by paragraph
-    const paraMap = new Map();
-    for (const s of sentences) {
-      if (!paraMap.has(s.pIdx)) paraMap.set(s.pIdx, []);
-      paraMap.get(s.pIdx).push(s);
-    }
-
-    const chipEls = new Map();
-    for (const [, pSentences] of paraMap) {
-      const pWrap = doc.createElement('div');
-      pWrap.className = 'memo-picker-para';
-      for (const s of pSentences) {
-        const chip = doc.createElement('span');
-        chip.className = 'memo-sent-chip';
-        chip.dataset.idx = String(s.index);
-        chip.textContent = s.text;
-        chip.addEventListener('click', () => handleSentenceTap(s.index));
-        pWrap.appendChild(chip);
-        chipEls.set(s.index, chip);
-      }
-      bodyEl.appendChild(pWrap);
-    }
-
-    function syncVisuals() {
-      let charCount = 0;
-      for (const s of sentences) {
-        const chip = chipEls.get(s.index);
-        if (!chip) continue;
-        const isSel = selectedIndices.has(s.index);
-        const isAnchor = anchorStart === s.index;
-        chip.classList.toggle('is-selected', isSel);
-        chip.classList.toggle('is-anchor', isAnchor);
-        if (isSel) charCount += s.text.length;
-      }
-      countEl.textContent = `已选 ${selectedIndices.size} 句 · ${charCount} 字`;
-      if (anchorStart !== null && selectedIndices.size === 1) {
-        hintEl.textContent = '再点另一句即可连选中间全部，或直接点右下角出图';
-      } else if (selectedIndices.size > 1) {
-        hintEl.textContent = '可继续点选增删单句，进面板后也能微调首尾字词';
-      } else {
-        hintEl.textContent = '点第 1 句设开头，点第 2 句自动连选中间';
-      }
-    }
-
-    function handleSentenceTap(idx) {
-      if (anchorStart === null) {
-        if (selectedIndices.has(idx)) {
-          selectedIndices.delete(idx);
-        } else {
-          selectedIndices.add(idx);
-          anchorStart = idx;
-        }
-      } else if (anchorStart === idx) {
-        selectedIndices.delete(idx);
-        anchorStart = null;
-      } else {
-        const lo = Math.min(anchorStart, idx);
-        const hi = Math.max(anchorStart, idx);
-        for (let i = lo; i <= hi; i++) selectedIndices.add(i);
-        anchorStart = null;
-      }
-      syncVisuals();
-    }
-
-    function collectSelectedText() {
-      const sorted = Array.from(selectedIndices).sort((a, b) => a - b);
-      if (!sorted.length) return '';
-      const out = [];
-      let prevP = -1;
-      for (const idx of sorted) {
-        const s = sentences[idx];
-        if (!s) continue;
-        if (prevP !== -1 && s.pIdx !== prevP) {
-          out.push('\n');
-        }
-        out.push(s.text);
-        prevP = s.pIdx;
-      }
-      return out.join('').trim();
-    }
-
-    overlay.querySelector('#memo-picker-close').onclick = closeSentencePicker;
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) closeSentencePicker();
-    });
-    overlay.querySelector('#memo-picker-all').onclick = () => {
-      sentences.forEach((s) => selectedIndices.add(s.index));
-      anchorStart = null;
-      syncVisuals();
-    };
-    overlay.querySelector('#memo-picker-clear').onclick = () => {
-      selectedIndices.clear();
-      anchorStart = null;
-      syncVisuals();
-    };
-    overlay.querySelector('#memo-picker-add').onclick = () => {
-      const txt = collectSelectedText();
-      if (!txt) {
-        toast('请先点击选择至少一句话', 'warning');
-        return;
-      }
-      Memo.store.addEntry(txt, { sourceChar, mesId });
-      toast('已收入书摘草稿箱', 'success');
-      closeSentencePicker();
-    };
-    overlay.querySelector('#memo-picker-go').onclick = () => {
-      const txt = collectSelectedText();
-      if (!txt) {
-        toast('请先点击选择至少一句话', 'warning');
-        return;
-      }
-      Memo.store.addEntry(txt, { sourceChar, mesId });
-      closeSentencePicker();
-      Memo.editor.open();
-    };
-
-    doc.body.appendChild(overlay);
-    // Sync reflow for reliable mobile WebView transition (no cross-iframe rAF)
-    void overlay.offsetWidth;
-    overlay.classList.add('is-open');
-    pickerOverlay = overlay;
-    syncVisuals();
-  }
-
-  /* =========================================================
-   * 4. Init listeners & seamless `read` plugin bridge
-   * ========================================================= */
   function initPicker() {
+    // Crucial: When cone97218-alt/read enters excerpt mode (body.twt-excerpt-active),
+    // automatically restore direct text selection right on the current reading page!
+    const unlockStyle = doc.createElement('style');
+    unlockStyle.id = 'memo-read-unlock-style';
+    unlockStyle.textContent = `
+      body.twt-excerpt-active #chat,
+      body.twt-excerpt-active #chat .mes_text,
+      body.twt-excerpt-active #chat .mes_text * {
+        -webkit-user-select: text !important;
+        user-select: text !important;
+        -webkit-touch-callout: default !important;
+      }
+    `;
+    doc.head.appendChild(unlockStyle);
+    onCleanup(() => unlockStyle.remove());
+
     listen(doc, 'pointerdown', (e) => {
       if (e.pointerType) isTouchPointer = e.pointerType !== 'mouse';
-      if (bubbleHost && e.composedPath().includes(bubbleHost)) return;
-      if (lastAddedEntryId) hideBubble();
     }, { capture: true, passive: true });
 
     listen(doc, 'selectionchange', queueCheckSelection);
@@ -491,53 +368,22 @@
       listen(host.visualViewport, 'scroll', queueCheckSelection);
     }
 
-    // Bridge with cone97218-alt/read's existing rect-selector hook so it works out of the box!
-    const prevRectHook = host.twtOpenRectSelector;
-    host.twtOpenRectSelector = () => openSentencePicker();
-    onCleanup(() => {
-      if (host.twtOpenRectSelector && prevRectHook) {
-        host.twtOpenRectSelector = prevRectHook;
-      } else if (host.twtOpenRectSelector) {
-        delete host.twtOpenRectSelector;
-      }
-    });
-
-    // Watch `body.twt-excerpt-active`: if read's excerpt bar appears, inject a direct "Memo 点句连选" button into it
-    const obs = new host.MutationObserver(() => {
-      const bar = doc.getElementById('twt-excerpt-float-bar');
-      if (bar && !bar.querySelector('#memo-read-bar-btn')) {
-        const btn = doc.createElement('button');
-        btn.id = 'memo-read-bar-btn';
-        btn.type = 'button';
-        btn.className = 'twt-excerpt-nav-btn';
-        btn.textContent = '点句书摘';
-        btn.style.cssText = 'padding:3px 9px;font-size:12px;margin:0 6px;border-radius:6px;background:rgba(245,211,147,0.22);color:#f5d393;border:1px solid rgba(245,211,147,0.45);cursor:pointer;';
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          openSentencePicker();
-        });
-        bar.insertBefore(btn, bar.querySelector('.twt-excerpt-close-btn') || null);
-      }
-    });
-    if (doc.body) {
-      obs.observe(doc.body, { childList: true, attributes: true, attributeFilter: ['class'] });
-    }
+    Memo.store.subscribe(syncBasketPill);
+    syncBasketPill();
 
     onCleanup(() => {
       clearTimeout(selectionTimer);
-      clearTimeout(undoTimer);
-      obs.disconnect();
       hideBubble();
+      clearStartAnchor();
       if (bubbleHost) bubbleHost.remove();
-      closeSentencePicker();
+      if (anchorBanner) anchorBanner.remove();
+      if (basketPill) basketPill.remove();
     });
   }
 
   Memo.picker = {
     init: initPicker,
-    openSentencePicker,
-    closeSentencePicker,
-    isSentencePickerOpen,
     hideBubble,
-    isReadPluginActive
+    syncBasketPill,
+    clearStartAnchor
   };

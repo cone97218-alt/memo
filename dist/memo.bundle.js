@@ -1,12 +1,12 @@
 /*!
- * Memo 书摘 v0.1.0 (67c5e1bcd326)
+ * Memo 书摘 v0.2.0 (f1f95e73e6bc)
  * Repo: https://github.com/cone97218-alt/memo
  * Unified HTML+CSS Architecture · Mobile-First · SillyTavern Tavern Helper
  */
 (function () {
   'use strict';
-  const BUILD_VERSION = "0.1.0";
-  const BUILD_HASH = "67c5e1bcd326";
+  const BUILD_VERSION = "0.2.0";
+  const BUILD_HASH = "f1f95e73e6bc";
   const Memo = Object.create(null);
   Memo.VERSION = BUILD_VERSION;
   Memo.BUILD_HASH = BUILD_HASH;
@@ -170,54 +170,67 @@
   {
   const { host, uid, getCurrentChatMeta } = Memo.env;
 
-  const LS_SETTINGS_KEY = 'memo_excerpt_settings_v1';
+  const LS_SETTINGS_KEY = 'memo_excerpt_settings_v2';
   const LS_DRAFT_KEY = 'memo_excerpt_draft_v1';
   const LS_CHAR_META_KEY = 'memo_excerpt_char_meta_v1';
 
-  const DEFAULT_SETTINGS = {
-    templateId: 'print-novel',
-    paperTexture: 'auto',      // auto | none | xuan | cream | kraft | linen | watercolor | dark
-    paperTint: 'auto',         // auto | custom hex
-    paperCustomColor: '#faf4e8',
-    paperStrength: 28,         // 0-100
-    inkColor: 'auto',          // auto | hex
-    accentColor: 'auto',       // auto | hex
+  // 17 curated high-taste color palettes (decoupled from templates!)
+  const COLOR_PRESETS = [
+    { id: 'paper-warm',  name: '米白', bg: '#f4efe6', fg: '#33302b', sub: '#8c8478', accent: '#9e5d3b' },
+    { id: 'pure-white',  name: '纯白', bg: '#ffffff', fg: '#222222', sub: '#8e8e8e', accent: '#b86b4b' },
+    { id: 'classic',     name: '黑金', bg: '#262523', fg: '#e8d9b8', sub: '#928878', accent: '#d8b26e' },
+    { id: 'ink-black',   name: '墨黑', bg: '#1a1b1e', fg: '#d8d8d8', sub: '#7e8188', accent: '#c9a66b' },
+    { id: 'blue-white',  name: '蓝白', bg: '#ffffff', fg: '#275c96', sub: '#799ec7', accent: '#2a6cb0' },
+    { id: 'mist-green',  name: '青白', bg: '#c8d6cd', fg: '#2f4036', sub: '#697c71', accent: '#3d6b56' },
+    { id: 'pine',        name: '松绿', bg: '#355e4b', fg: '#f4f7f5', sub: '#a9c2b6', accent: '#d9c598' },
+    { id: 'wine',        name: '酒红', bg: '#631b26', fg: '#f0dfd0', sub: '#be8a88', accent: '#e5b887' },
+    { id: 'deep-purple', name: '夜紫', bg: '#242336', fg: '#e6e4f2', sub: '#9490b2', accent: '#c7a4d8' },
+    { id: 'navy',        name: '深蓝', bg: '#15254d', fg: '#d6d2e8', sub: '#7d8ab0', accent: '#9ec2e6' },
+    { id: 'cobalt',      name: '钴蓝', bg: '#0e468f', fg: '#ffffff', sub: '#b2c5df', accent: '#ffd285' },
+    { id: 'plum',        name: '紫雾', bg: '#56476e', fg: '#efe2f0', sub: '#a896bf', accent: '#e6bfd8' },
+    { id: 'blush',       name: '胭脂', bg: '#ebd0d2', fg: '#3b242c', sub: '#8c616a', accent: '#a84b5c' },
+    { id: 'apricot',     name: '杏橙', bg: '#e8b37b', fg: '#3b2510', sub: '#875c34', accent: '#8f3f1d' },
+    { id: 'fog',         name: '雾灰', bg: '#e0e0de', fg: '#323232', sub: '#7c7c7a', accent: '#5a6b78' },
+    { id: 'silver',      name: '银灰', bg: '#bdbdbd', fg: '#262626', sub: '#5e5e5e', accent: '#424242' },
+    { id: 'mid-gray',    name: '烟灰', bg: '#8f9296', fg: '#ffffff', sub: '#e2e4e8', accent: '#f5dca8' }
+  ];
 
-    fontBody: 'noto-serif',
-    fontTitle: 'inherit',
+  const DEFAULT_SETTINGS = {
+    templateId: 'classic',
+    colorId: 'paper-warm',
+    customBg: '#f4efe6',
+    customFg: '#33302b',
+    paperTexture: 'xuan',      // none | xuan | cream | kraft | linen | watercolor | dark
+    paperStrength: 22,
+
+    fontBody: 'songti',
     fontLatin: 'none',
     fontSize: 18,
-    lineHeight: 1.85,
-    letterSpacing: 0.04,       // em
-    cardWidth: 420,            // px logical width
-    orientation: 'horizontal', // horizontal | vertical
+    lineHeight: 1.95,
+    letterSpacing: 0.04,
+    cardWidth: 380,
     pageMode: 'long',          // long | paged
-    pageHeight: 560,           // px per page in paged mode
+    pageHeight: 540,
 
-    quoteHighlight: true,
-    quoteColor: 'auto',        // auto | hex
+    quoteHighlight: false,
     keepItalic: true,
     keepStrike: true,
 
-    showTitle: true,
-    showMeta: true,
     showAvatar: true,
-    avatarSource: 'char',      // char | user | custom | none
-    customAvatarData: '',
+    avatarSource: 'char',      // char | user | none
     showDate: true,
     showWatermark: true,
-    watermarkText: 'MEMO EXCERPT',
+    watermarkText: 'SillyTavern',
 
     maskChar: false,
     maskUser: false,
     maskStyle: 'black',        // black | symbol | custom | pixel
     maskCustomText: '某人',
-    maskPixelKind: 'cat',      // cat | dog | bunny | seal | bear | star | flower
-    maskExtraWords: '',        // comma/newline separated
+    maskPixelKind: 'cat',
+    maskExtraWords: '',
 
-    exportQuality: 2,          // 1 | 2 | 3
-    transparentBg: false,
-    saveTarget: 'local'        // 'stvault' (Phase 5) | 'local'
+    exportQuality: 3,          // 2 | 3
+    transparentBg: false
   };
 
   function createEmptyDraft() {
@@ -229,7 +242,7 @@
       author: meta.charName,
       userName: meta.userName,
       date: meta.dateStr,
-      entries: [] // { id, text, sourceChar, mesId, join: 'paragraph'|'divider', marks: [] }
+      entries: []
     };
   }
 
@@ -275,7 +288,7 @@
       try { host.localStorage.setItem(LS_SETTINGS_KEY, JSON.stringify(settings)); } catch (_) {}
       try { host.localStorage.setItem(LS_DRAFT_KEY, JSON.stringify(draft)); } catch (_) {}
       try { host.localStorage.setItem(LS_CHAR_META_KEY, JSON.stringify(charMetaMap)); } catch (_) {}
-    }, 180);
+    }, 160);
   }
 
   function emit(reason = 'change') {
@@ -297,7 +310,6 @@
 
   function updateDraft(patch) {
     Object.assign(draft, patch);
-    // Remember per-character book/author/chapter metadata
     const meta = getCurrentChatMeta();
     const key = meta.charName;
     if (key && (patch.bookName !== undefined || patch.author !== undefined || patch.chapter !== undefined || patch.userName !== undefined)) {
@@ -314,17 +326,27 @@
   function syncMetaFromCurrentChat(force = false) {
     const meta = getCurrentChatMeta();
     const saved = charMetaMap[meta.charName];
-    if (force || !draft.author) {
-      draft.author = saved?.author || meta.charName;
-    }
-    if (force || !draft.userName) {
-      draft.userName = saved?.userName || meta.userName;
-    }
+    if (force || !draft.author) draft.author = saved?.author || meta.charName;
+    if (force || !draft.userName) draft.userName = saved?.userName || meta.userName;
     if (force && saved) {
       if (saved.bookName) draft.bookName = saved.bookName;
       if (saved.chapter) draft.chapter = saved.chapter;
     }
     if (!draft.date) draft.date = meta.dateStr;
+  }
+
+  function resolvePalette(s = settings) {
+    if (s.colorId === 'custom') {
+      return {
+        id: 'custom',
+        name: '自定义',
+        bg: s.customBg || '#f4efe6',
+        fg: s.customFg || '#33302b',
+        sub: s.customFg || '#33302b',
+        accent: s.customFg || '#33302b'
+      };
+    }
+    return COLOR_PRESETS.find((c) => c.id === s.colorId) || COLOR_PRESETS[0];
   }
 
   function addEntry(text, extra = {}) {
@@ -339,19 +361,33 @@
       join: extra.join || 'paragraph',
       marks: Array.isArray(extra.marks) ? extra.marks : []
     };
-    if (!draft.entries.length) {
-      syncMetaFromCurrentChat(true);
-    }
+    if (!draft.entries.length) syncMetaFromCurrentChat(true);
     draft.entries.push(entry);
     emit('entries');
     return entry;
+  }
+
+  function setSingleEntry(text, extra = {}) {
+    const clean = String(text || '').trim();
+    if (!clean) return null;
+    const meta = getCurrentChatMeta();
+    syncMetaFromCurrentChat(true);
+    draft.entries = [{
+      id: uid('ent'),
+      text: clean,
+      sourceChar: extra.sourceChar || meta.charName,
+      mesId: extra.mesId ?? null,
+      join: 'paragraph',
+      marks: []
+    }];
+    emit('entries');
+    return draft.entries[0];
   }
 
   function updateEntryText(id, newText) {
     const ent = draft.entries.find((e) => e.id === id);
     if (!ent) return;
     ent.text = String(newText ?? '');
-    // Prune out-of-range marks
     const len = ent.text.length;
     ent.marks = (ent.marks || []).filter((m) => m.start >= 0 && m.end <= len && m.end > m.start);
     emit('entries');
@@ -401,14 +437,17 @@
   }
 
   Memo.store = {
+    COLOR_PRESETS,
     DEFAULT_SETTINGS,
     getSettings: () => settings,
     getDraft: () => draft,
+    resolvePalette,
     subscribe,
     updateSettings,
     updateDraft,
     syncMetaFromCurrentChat,
     addEntry,
+    setSingleEntry,
     updateEntryText,
     addMarkToEntry,
     removeMarkFromEntry,
@@ -430,60 +469,58 @@
 
   const BUILTIN_FONTS = [
     {
-      id: 'st-inherit',
-      name: '跟随酒馆字体',
-      stack: 'var(--mainFontFamily, "Noto Serif SC", "PingFang SC", serif)',
-      url: ''
-    },
-    {
-      id: 'noto-serif',
+      id: 'songti',
       name: '思源宋体',
       stack: '"Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", serif',
-      url: 'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700&display=swap'
+      url: 'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&display=swap'
     },
     {
-      id: 'lxgw-wenkai',
+      id: 'kinghwa',
+      name: '京华老宋体',
+      stack: '"KingHwaOldSong", "Noto Serif SC", "Songti SC", serif',
+      url: 'https://fontsapi.zeoseven.com/309/main/result.css'
+    },
+    {
+      id: 'wenkai',
       name: '霞鹜文楷',
       stack: '"LXGW WenKai", "Kaiti SC", "STKaiti", serif',
-      url: 'https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css'
+      url: 'https://fontsapi.zeoseven.com/292/main/result.css'
     },
     {
-      id: 'noto-sans',
+      id: 'cangerjinkai',
+      name: '仓耳今楷',
+      stack: '"TsangerJinKai05", "Kaiti SC", "STKaiti", serif',
+      url: 'https://fontsapi.zeoseven.com/14/main/result.css'
+    },
+    {
+      id: 'pingfang_shaohua',
+      name: '平方韶华',
+      stack: '"PING FANG SHAO HUA", "Kaiti SC", "STKaiti", serif',
+      url: 'https://fontsapi.zeoseven.com/157/main/result.css'
+    },
+    {
+      id: 'sans',
       name: '思源黑体',
-      stack: '"Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif',
-      url: 'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&display=swap'
-    },
-    {
-      id: 'system-modern',
-      name: '现代系统黑体',
-      stack: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif',
+      stack: '"Noto Sans SC", -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif',
       url: ''
     },
     {
-      id: 'system-kaiti',
-      name: '传统楷体',
-      stack: '"Kaiti SC", "STKaiti", "KaiTi", "BiauKai", serif',
-      url: ''
-    },
-    {
-      id: 'system-fangsong',
-      name: '传统仿宋',
-      stack: '"FangSong", "STFangsong", "仿宋", serif',
+      id: 'follow_theme',
+      name: '跟随酒馆',
+      stack: 'var(--mainFontFamily, "Noto Serif SC", "PingFang SC", serif)',
       url: ''
     }
   ];
 
   const LATIN_FONTS = [
-    { id: 'none', name: '不单独指定', stack: '' },
-    { id: 'georgia', name: 'Georgia 衬线', stack: 'Georgia, "Times New Roman"' },
-    { id: 'garamond', name: 'EB Garamond', stack: '"EB Garamond", Garamond, Georgia', url: 'https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,600;1,400&display=swap' },
-    { id: 'inter', name: 'Inter 无衬线', stack: '"Inter", -apple-system, sans-serif', url: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap' },
-    { id: 'mono', name: '打字机等宽', stack: '"JetBrains Mono", "SFMono-Regular", Consolas, monospace' }
+    { id: 'none', name: '默认', stack: '' },
+    { id: 'georgia', name: 'Georgia', stack: 'Georgia, "Times New Roman"' },
+    { id: 'mono', name: '等宽', stack: '"JetBrains Mono", "SFMono-Regular", Consolas, monospace' }
   ];
 
   const loadedLinks = new Set();
   const injectedFontNodes = [];
-  const customFonts = loadCustomFontMeta(); // [{ id, name, type: 'url'|'file', url?, family }]
+  const customFonts = loadCustomFontMeta();
   const fileFontDataUrlCache = new Map();
 
   function loadCustomFontMeta() {
@@ -543,18 +580,6 @@
     });
   }
 
-  async function deleteFontBinary(id) {
-    fileFontDataUrlCache.delete(id);
-    try {
-      const db = await openFontDB();
-      await new Promise((resolve) => {
-        const tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).delete(id);
-        tx.oncomplete = tx.onerror = () => { db.close(); resolve(); };
-      });
-    } catch (_) {}
-  }
-
   function ensureStylesheet(url) {
     if (!url || loadedLinks.has(url)) return;
     loadedLinks.add(url);
@@ -582,7 +607,7 @@
       ...BUILTIN_FONTS,
       ...customFonts.map((f) => ({
         id: f.id,
-        name: f.name + ' (自装)',
+        name: f.name,
         stack: `${JSON.stringify(f.family)}, serif`,
         url: f.url || '',
         isCustom: true,
@@ -608,7 +633,7 @@
 
   function resolveFontStack(bodyId, latinId) {
     const all = getAllBodyFonts();
-    const body = all.find((f) => f.id === bodyId) || BUILTIN_FONTS[1];
+    const body = all.find((f) => f.id === bodyId) || BUILTIN_FONTS[0];
     const latin = LATIN_FONTS.find((f) => f.id === latinId);
     if (latin && latin.stack) {
       return `${latin.stack}, ${body.stack}`;
@@ -619,7 +644,6 @@
   async function addFontFromUrl(rawInput, customName) {
     const trimmed = String(rawInput || '').trim();
     if (!trimmed) throw new Error('请输入字体链接或 @import 代码');
-    // Extract URL from @import url('...') or <link href="...">
     let url = trimmed;
     const mUrl = /url\(["']?([^"')]+)["']?\)/i.exec(trimmed) || /href=["']([^"']+)["']/i.exec(trimmed);
     if (mUrl) url = mUrl[1];
@@ -636,10 +660,9 @@
       style.textContent = `@font-face { font-family: ${JSON.stringify(family)}; src: url(${JSON.stringify(url)}); font-display: swap; }`;
       doc.head.appendChild(style);
       injectedFontNodes.push(style);
-      customFonts.push({ id, name: customName?.trim() || family, type: 'url', url: '', family, directUrl: url });
+      customFonts.push({ id, name: customName?.trim() || family, type: 'url', url: '', family });
     } else {
       ensureStylesheet(url);
-      // Guess family name from Google Fonts ?family=Name
       const fm = /[?&]family=([^:&]+)/i.exec(url);
       if (!family) family = fm ? decodeURIComponent(fm[1].replace(/\+/g, ' ')) : 'CustomFont';
       customFonts.push({ id, name: customName?.trim() || family, type: 'url', url, family });
@@ -665,16 +688,6 @@
     customFonts.push({ id, name, type: 'file', family });
     saveCustomFontMeta();
     return id;
-  }
-
-  async function removeCustomFont(id) {
-    const idx = customFonts.findIndex((f) => f.id === id);
-    if (idx < 0) return;
-    const [removed] = customFonts.splice(idx, 1);
-    saveCustomFontMeta();
-    if (removed.type === 'file') {
-      await deleteFontBinary(id);
-    }
   }
 
   async function getInlineFontCssForExport() {
@@ -706,7 +719,6 @@
     resolveFontStack,
     addFontFromUrl,
     addFontFromFile,
-    removeCustomFont,
     getInlineFontCssForExport
   };
 
@@ -1039,44 +1051,37 @@
 
   /* ===== src/templates/base-css.js ===== */
   {
-  // Unified base CSS shared by ALL built-in & imported .memo-card templates
+  // Unified high-craft base CSS shared by ALL built-in & future imported .memo-card templates
   const CARD_BASE_CSS = `
 .memo-card {
-  --memo-bg: #faf4e6;
-  --memo-ink: #2b2621;
-  --memo-muted: #786f64;
-  --memo-accent: #8c5a3c;
-  --memo-quote: #9e4f2e;
-  --memo-rule: rgba(43, 38, 33, 0.16);
+  --memo-bg: #f4efe6;
+  --memo-fg: #33302b;
+  --memo-sub: #8c8478;
+  --memo-accent: #9e5d3b;
   --memo-font-body: "Noto Serif SC", "Songti SC", serif;
-  --memo-font-title: var(--memo-font-body);
   --memo-font-size: 18px;
-  --memo-line-height: 1.85;
+  --memo-line-height: 1.95;
   --memo-letter-spacing: 0.04em;
-  --memo-pad-x: 36px;
-  --memo-pad-y: 42px;
-  --memo-radius: 6px;
-  --memo-paper-opacity: 0.28;
-  --memo-card-width: 420px;
+  --memo-card-width: 380px;
+  --memo-paper-opacity: 0.22;
 
   position: relative;
   box-sizing: border-box;
   width: var(--memo-card-width);
   max-width: 100%;
+  min-height: 400px;
   background-color: var(--memo-bg);
-  color: var(--memo-ink);
+  color: var(--memo-fg);
   font-family: var(--memo-font-body);
-  font-size: var(--memo-font-size);
-  line-height: var(--memo-line-height);
-  letter-spacing: var(--memo-letter-spacing);
-  border-radius: var(--memo-radius);
+  border-radius: 10px;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  text-spacing-trim: space-all;
   line-break: strict;
-  word-break: normal;
-  overflow-wrap: break-word;
-  hanging-punctuation: first allow-end last;
+  word-break: break-word;
 }
 
 .memo-card *, .memo-card *::before, .memo-card *::after {
@@ -1101,81 +1106,30 @@
   z-index: 0;
 }
 
-.memo-fx-layer,
-.memo-deco-layer,
-.memo-sticker-layer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.memo-fx-layer { z-index: 1; }
-.memo-deco-layer { z-index: 2; }
-.memo-sticker-layer { z-index: 5; }
-
 .memo-inner {
   position: relative;
-  z-index: 3;
-  padding: var(--memo-pad-y) var(--memo-pad-x);
+  z-index: 2;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  min-height: inherit;
+  padding: 36px 32px 28px;
 }
 
-/* Header */
-.memo-header {
-  margin-bottom: 22px;
-}
-
-.memo-header:empty,
-.memo-header.is-empty {
-  display: none;
-}
-
-.memo-eyebrow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 0.68em;
-  color: var(--memo-muted);
-  letter-spacing: 0.12em;
-  margin-bottom: 10px;
-}
-
-.memo-eyebrow:empty {
-  display: none;
-}
-
-.memo-title {
-  margin: 0;
-  font-family: var(--memo-font-title);
-  font-size: 1.38em;
-  font-weight: 700;
-  line-height: 1.4;
-  color: var(--memo-ink);
-  letter-spacing: 0.06em;
-}
-
-/* Optional slots (used by Phase 2 social/app templates) */
-.memo-media-slot:empty,
-.memo-social-slot:empty {
-  display: none;
-}
-
-/* Body */
+/* Shared body typography */
 .memo-body {
+  font-size: var(--memo-font-size);
+  line-height: var(--memo-line-height);
+  letter-spacing: var(--memo-letter-spacing);
   flex: 1 1 auto;
 }
 
 .memo-entry + .memo-entry {
-  margin-top: 1.1em;
+  margin-top: 1em;
 }
 
 .memo-p {
-  margin: 0 0 0.85em 0;
-  text-align: justify;
-  text-justify: inter-ideograph;
+  margin: 0 0 0.65em 0;
+  text-indent: 2em;
 }
 
 .memo-p:last-child {
@@ -1187,200 +1141,96 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  margin: 1.15em 0;
-  color: var(--memo-muted);
-  font-size: 0.72em;
+  margin: 1.1em 0;
+  color: var(--memo-sub);
+  font-size: 0.7em;
   opacity: 0.65;
 }
 
 .memo-entry-divider::before,
 .memo-entry-divider::after {
   content: "";
-  flex: 0 1 42px;
+  flex: 0 1 36px;
   height: 1px;
-  background: var(--memo-rule);
+  background: currentColor;
+  opacity: 0.35;
 }
 
-/* Inline typography */
-.memo-italic {
-  font-style: italic;
-  opacity: 0.92;
-}
+/* Inline formats & masking */
+.memo-italic { font-style: italic; opacity: 0.92; }
+.memo-strike { text-decoration: line-through; opacity: 0.68; }
+.memo-quote { color: var(--memo-accent); }
 
-.memo-strike {
-  text-decoration: line-through;
-  text-decoration-thickness: 1.5px;
-  opacity: 0.68;
-}
-
-.memo-quote {
-  color: var(--memo-quote);
-}
-
-/* Privacy masking */
 .memo-mask-black {
   display: inline-block;
-  background: currentColor;
+  background: var(--memo-fg);
   color: transparent !important;
   border-radius: 3px;
-  padding: 0 0.18em;
+  padding: 0 0.16em;
   line-height: 1.15;
   vertical-align: baseline;
-  user-select: none;
 }
 
-.memo-mask-symbol {
-  letter-spacing: -0.05em;
-  opacity: 0.88;
-}
-
-.memo-mask-custom {
-  color: var(--memo-accent);
-  font-weight: 600;
-}
-
-.memo-mask-pixel {
-  display: inline-flex;
-  align-items: center;
-  vertical-align: -0.18em;
-  margin: 0 0.08em;
-}
-
-.memo-pixel-icon {
-  width: 1.15em;
-  height: 1.15em;
-  image-rendering: pixelated;
-  display: inline-block;
-}
+.memo-mask-symbol { letter-spacing: -0.04em; opacity: 0.85; }
+.memo-mask-custom { color: var(--memo-accent); font-weight: 600; }
+.memo-mask-pixel { display: inline-flex; align-items: center; vertical-align: -0.18em; margin: 0 0.06em; }
+.memo-pixel-icon { width: 1.15em; height: 1.15em; image-rendering: pixelated; display: inline-block; }
 
 /* Secondary inline marks */
-.memo-mark {
-  border-radius: 2px;
-  padding: 0 0.08em;
-}
-
-.memo-mark-highlight {
-  background: var(--memo-mark-color, rgba(244, 206, 98, 0.42));
-}
-
+.memo-mark { border-radius: 2px; padding: 0 0.08em; }
+.memo-mark-highlight { background: var(--memo-mark-color, rgba(244, 206, 98, 0.42)); }
 .memo-mark-underline {
   text-decoration: underline;
   text-decoration-color: var(--memo-mark-color, var(--memo-accent));
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
 }
-
 .memo-mark-circle {
   border: 1.5px solid var(--memo-mark-color, var(--memo-accent));
   border-radius: 999px;
-  padding: 0.02em 0.35em;
-  margin: 0 0.06em;
+  padding: 0.02em 0.32em;
 }
+.memo-mark-accent { color: var(--memo-mark-color, var(--memo-accent)); font-weight: 600; }
 
-.memo-mark-accent {
-  color: var(--memo-mark-color, var(--memo-accent));
-  font-weight: 600;
-}
-
-/* Footer */
-.memo-footer {
-  margin-top: 28px;
-  padding-top: 14px;
-  border-top: 1px solid var(--memo-rule);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 0.72em;
-  color: var(--memo-muted);
-}
-
-.memo-footer.is-empty {
-  display: none;
-}
-
-.memo-author-wrap {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.memo-avatar {
-  width: 30px;
-  height: 30px;
+/* Shared reusable elements */
+.memo-avatar-img {
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   object-fit: cover;
+  display: block;
   flex: 0 0 auto;
-  border: 1px solid var(--memo-rule);
-}
-
-.memo-author-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.memo-author {
-  font-weight: 600;
-  color: var(--memo-ink);
-  opacity: 0.88;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.memo-date {
-  font-size: 0.88em;
-  opacity: 0.78;
-}
-
-.memo-page-num {
-  font-size: 0.9em;
-  letter-spacing: 0.14em;
-  opacity: 0.75;
-  flex: 0 0 auto;
+  background: rgba(127, 127, 127, 0.16);
 }
 
 .memo-watermark {
-  font-size: 0.78em;
-  letter-spacing: 0.16em;
-  opacity: 0.45;
-  text-transform: uppercase;
-  flex: 0 0 auto;
+  font-size: 11px;
+  color: var(--memo-sub);
+  opacity: 0.58;
+  letter-spacing: 0.14em;
+  margin-top: 22px;
 }
 
-/* Vertical writing mode */
-.memo-card.memo-vertical {
-  width: auto;
-  min-width: 360px;
-  max-width: 960px;
+.memo-page-num {
+  font-size: 11px;
+  color: var(--memo-sub);
+  opacity: 0.72;
+  letter-spacing: 0.18em;
+  margin-top: 10px;
 }
 
-.memo-card.memo-vertical .memo-inner {
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
-  min-height: 460px;
-  max-height: 620px;
-  gap: 20px;
-}
-
-.memo-card.memo-vertical .memo-header {
-  margin-bottom: 0;
-  margin-left: 16px;
-}
-
-.memo-card.memo-vertical .memo-p {
-  margin: 0 0 0 0.85em;
-}
-
-.memo-card.memo-vertical .memo-footer {
-  margin-top: 0;
-  padding-top: 0;
-  padding-right: 14px;
-  border-top: 0;
-  border-right: 1px solid var(--memo-rule);
+/* Hide optional structural slots by default; templates turn on what they need */
+.memo-film-bar,
+.memo-tape-strip,
+.memo-cal-block,
+.memo-dual-avatars,
+.memo-portrait-head,
+.memo-jinshu-head,
+.memo-mixtape-side,
+.memo-verse-side,
+.memo-classic-head,
+.memo-source-block {
+  display: none;
 }
 `;
 
@@ -1390,557 +1240,451 @@
 
   /* ===== src/templates/builtin-templates.js ===== */
   {
-  // 16 Phase-1 Built-in Unified CSS Templates (Paper & Books + Minimalist Cards)
+  // 8 truly distinct, museum-grade architectural templates on unified .memo-card CSS
   const BUILTIN_TEMPLATES = [
-    /* ================= 纸页与书籍 (9) ================= */
+    /* 1. 经典 (Classic) */
     {
-      id: 'print-novel',
-      name: '小说章页',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'cream',
-      previewColors: ['#faf3e4', '#28251f', '#8a6d4b'],
+      id: 'classic',
+      name: '经典',
       css: `
-.memo-card.memo-tpl-print-novel {
-  --memo-bg: #faf3e4;
-  --memo-ink: #28251f;
-  --memo-muted: #7c7160;
-  --memo-accent: #8a6d4b;
-  --memo-quote: #7d4e2d;
-  --memo-rule: rgba(40, 37, 31, 0.16);
-  --memo-pad-x: 38px;
-  --memo-pad-y: 44px;
-}
-.memo-card.memo-tpl-print-novel .memo-eyebrow {
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--memo-rule);
-  margin-bottom: 18px;
-}
-.memo-card.memo-tpl-print-novel .memo-title {
-  text-align: center;
-  margin-bottom: 8px;
-  font-size: 1.32em;
-}
-.memo-card.memo-tpl-print-novel .memo-p {
-  text-indent: 2em;
-}
-`
-    },
-    {
-      id: 'print-essay',
-      name: '散文内页',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'xuan',
-      previewColors: ['#faf7ef', '#2d2a24', '#6d665a'],
-      css: `
-.memo-card.memo-tpl-print-essay {
-  --memo-bg: #faf7ef;
-  --memo-ink: #2d2a24;
-  --memo-muted: #82796c;
-  --memo-accent: #6d665a;
-  --memo-quote: #8b5a3c;
-  --memo-pad-x: 44px;
-  --memo-pad-y: 52px;
-}
-.memo-card.memo-tpl-print-essay .memo-header {
-  text-align: left;
+.memo-card.memo-tpl-classic .memo-classic-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 26px;
 }
-.memo-card.memo-tpl-print-essay .memo-title {
+.memo-card.memo-tpl-classic .memo-classic-name {
+  font-size: 16px;
   font-weight: 600;
-  font-size: 1.25em;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
 }
-.memo-card.memo-tpl-print-essay .memo-footer {
-  border-top: 0;
-  justify-content: flex-end;
-  padding-top: 8px;
-}
-.memo-card.memo-tpl-print-essay .memo-avatar { display: none; }
-`
-    },
-    {
-      id: 'print-classics',
-      name: '译著书页',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'cream',
-      previewColors: ['#f8f3e9', '#2b2723', '#60594d'],
-      css: `
-.memo-card.memo-tpl-print-classics {
-  --memo-bg: #f8f3e9;
-  --memo-ink: #2b2723;
-  --memo-muted: #70685b;
-  --memo-accent: #60594d;
-  --memo-quote: #734c33;
-  --memo-rule: rgba(43, 39, 35, 0.22);
-  --memo-pad-x: 40px;
-  --memo-pad-y: 46px;
-}
-.memo-card.memo-tpl-print-classics .memo-inner::before {
-  content: "";
-  display: block;
-  height: 3px;
-  border-top: 1px solid var(--memo-rule);
-  border-bottom: 1px solid var(--memo-rule);
-  margin-bottom: 22px;
-}
-.memo-card.memo-tpl-print-classics .memo-title {
-  text-align: center;
-  font-size: 1.28em;
-  letter-spacing: 0.14em;
-}
-.memo-card.memo-tpl-print-classics .memo-footer {
-  border-top: 3px double var(--memo-rule);
-}
-`
-    },
-    {
-      id: 'fold-mail',
-      name: '折痕来信',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'xuan',
-      previewColors: ['#faf7f4', '#24211e', '#8e7f75'],
-      css: `
-.memo-card.memo-tpl-fold-mail {
-  --memo-bg: #faf7f4;
-  --memo-ink: #24211e;
-  --memo-muted: #7c716a;
-  --memo-accent: #8e7f75;
-  --memo-quote: #7c4d3a;
-  --memo-pad-x: 40px;
-  --memo-pad-y: 46px;
-}
-.memo-card.memo-tpl-fold-mail .memo-fx-layer {
-  background:
-    linear-gradient(180deg, transparent 32.5%, rgba(0,0,0,0.045) 33.2%, rgba(255,255,255,0.45) 33.8%, transparent 35%),
-    linear-gradient(180deg, transparent 66%, rgba(0,0,0,0.045) 66.7%, rgba(255,255,255,0.45) 67.3%, transparent 68.5%);
-}
-.memo-card.memo-tpl-fold-mail .memo-eyebrow {
-  justify-content: flex-end;
-  font-style: italic;
-}
-.memo-card.memo-tpl-fold-mail .memo-footer {
-  border-top: 1px dashed var(--memo-rule);
-}
-`
-    },
-    {
-      id: 'mountain-mail',
-      name: '山印信笺',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'xuan',
-      previewColors: ['#faf9f6', '#211f1e', '#b24a3e'],
-      css: `
-.memo-card.memo-tpl-mountain-mail {
-  --memo-bg: #faf9f6;
-  --memo-ink: #211f1e;
-  --memo-muted: #7a746e;
-  --memo-accent: #b24a3e;
-  --memo-quote: #9c4237;
-  --memo-pad-x: 40px;
-  --memo-pad-y: 48px;
-}
-.memo-card.memo-tpl-mountain-mail .memo-deco-layer {
-  background: radial-gradient(ellipse 90% 35% at 50% 105%, rgba(120, 134, 140, 0.14), transparent 72%);
-}
-.memo-card.memo-tpl-mountain-mail .memo-inner::after {
-  content: "拾";
-  position: absolute;
-  top: 22px;
-  right: 24px;
-  width: 24px;
-  height: 24px;
-  border: 1.5px solid var(--memo-accent);
-  color: var(--memo-accent);
+.memo-card.memo-tpl-classic .memo-classic-date {
   font-size: 12px;
-  line-height: 21px;
+  color: var(--memo-sub);
+  margin-top: 3px;
+  letter-spacing: 0.05em;
+}
+.memo-card.memo-tpl-classic .memo-body {
+  margin-bottom: 26px;
+}
+.memo-card.memo-tpl-classic .memo-source-block {
+  display: block;
+  font-size: 13px;
+  color: var(--memo-sub);
+  line-height: 1.8;
+  letter-spacing: 0.08em;
+}
+.memo-card.memo-tpl-classic .memo-source-title::before { content: "／ "; }
+.memo-card.memo-tpl-classic .memo-source-author { padding-left: 1.3em; margin-top: 2px; }
+`
+    },
+
+    /* 2. 人像 (Portrait) */
+    {
+      id: 'portrait',
+      name: '人像',
+      css: `
+.memo-card.memo-tpl-portrait .memo-inner {
+  padding: 38px 30px 28px;
   text-align: center;
-  border-radius: 3px;
-  opacity: 0.72;
 }
-.memo-card.memo-tpl-mountain-mail .memo-footer {
-  border-top: 0;
-}
-`
-    },
-    {
-      id: 'blue-chapter',
-      name: '湖蓝章页',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'watercolor',
-      previewColors: ['#f8fafb', '#1c242b', '#5d8299'],
-      css: `
-.memo-card.memo-tpl-blue-chapter {
-  --memo-bg: #f8fafb;
-  --memo-ink: #1c242b;
-  --memo-muted: #6c808f;
-  --memo-accent: #5d8299;
-  --memo-quote: #396885;
-  --memo-rule: rgba(93, 130, 153, 0.25);
-  --memo-pad-x: 38px;
-  --memo-pad-y: 44px;
-}
-.memo-card.memo-tpl-blue-chapter .memo-deco-layer {
-  border-top: 5px solid var(--memo-accent);
-}
-.memo-card.memo-tpl-blue-chapter .memo-title {
-  color: var(--memo-accent);
-  border-left: 3px solid var(--memo-accent);
-  padding-left: 12px;
-  font-size: 1.24em;
-}
-`
-    },
-    {
-      id: 'letter-lined',
-      name: '横线手札',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'cream',
-      previewColors: ['#faf5e9', '#40382f', '#a65a4c'],
-      css: `
-.memo-card.memo-tpl-letter-lined {
-  --memo-bg: #faf5e9;
-  --memo-ink: #40382f;
-  --memo-muted: #8a7c6d;
-  --memo-accent: #a65a4c;
-  --memo-quote: #9c4d3f;
-  --memo-pad-x: 44px;
-  --memo-pad-y: 42px;
-}
-.memo-card.memo-tpl-letter-lined .memo-deco-layer {
-  border-left: 1.5px solid rgba(166, 90, 76, 0.28);
-  left: 28px;
-}
-.memo-card.memo-tpl-letter-lined .memo-body {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent calc(1.85em - 1px),
-    rgba(64, 56, 47, 0.11) calc(1.85em - 1px),
-    rgba(64, 56, 47, 0.11) 1.85em
-  );
-  background-position: 0 0.25em;
-}
-`
-    },
-    {
-      id: 'folio-side',
-      name: '侧题书页',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'linen',
-      previewColors: ['#f9f6ee', '#35312c', '#88735b'],
-      css: `
-.memo-card.memo-tpl-folio-side {
-  --memo-bg: #f9f6ee;
-  --memo-ink: #35312c;
-  --memo-muted: #88735b;
-  --memo-accent: #88735b;
-  --memo-quote: #7d5336;
-  --memo-pad-x: 34px;
-  --memo-pad-y: 40px;
-}
-.memo-card.memo-tpl-folio-side:not(.memo-vertical) .memo-inner {
-  display: grid;
-  grid-template-columns: 54px 1fr;
-  grid-template-rows: auto 1fr auto;
-  column-gap: 20px;
-}
-.memo-card.memo-tpl-folio-side:not(.memo-vertical) .memo-header {
-  grid-column: 1;
-  grid-row: 1 / 4;
-  writing-mode: vertical-rl;
-  border-right: 1px solid var(--memo-rule);
-  padding-right: 12px;
-  margin-bottom: 0;
+.memo-card.memo-tpl-portrait .memo-portrait-head {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: center;
 }
-.memo-card.memo-tpl-folio-side:not(.memo-vertical) .memo-body {
-  grid-column: 2;
-  grid-row: 1 / 3;
+.memo-card.memo-tpl-portrait .memo-portrait-avatar {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-bottom: 14px;
+  box-shadow: 0 0 0 4px rgba(127, 127, 127, 0.14);
 }
-.memo-card.memo-tpl-folio-side:not(.memo-vertical) .memo-footer {
-  grid-column: 2;
-  grid-row: 3;
+.memo-card.memo-tpl-portrait .memo-portrait-name {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
 }
+.memo-card.memo-tpl-portrait .memo-portrait-date {
+  font-size: 12px;
+  color: var(--memo-sub);
+  margin-top: 4px;
+  letter-spacing: 0.06em;
+}
+.memo-card.memo-tpl-portrait .memo-portrait-line {
+  width: 36px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.35;
+  margin: 18px auto 22px;
+}
+.memo-card.memo-tpl-portrait .memo-body {
+  text-align: left;
+}
+.memo-card.memo-tpl-portrait .memo-source-block {
+  display: block;
+  margin-top: 26px;
+  font-size: 13px;
+  color: var(--memo-sub);
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+.memo-card.memo-tpl-portrait .memo-source-title::before { content: "／ "; }
+.memo-card.memo-tpl-portrait .memo-watermark { text-align: center; }
 `
     },
+
+    /* 3. 双人横幅 (Landscape Dual-Avatar) */
     {
-      id: 'slant-chapter',
-      name: '斜章扉页',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'cream',
-      previewColors: ['#fbf5ec', '#241f1a', '#7c6f60'],
+      id: 'landscape',
+      name: '双人',
       css: `
-.memo-card.memo-tpl-slant-chapter {
-  --memo-bg: #fbf5ec;
-  --memo-ink: #241f1a;
-  --memo-muted: #7c6f60;
-  --memo-accent: #60584e;
-  --memo-quote: #8f4f32;
-  --memo-pad-x: 40px;
-  --memo-pad-y: 50px;
+.memo-card.memo-tpl-landscape .memo-inner {
+  padding: 34px 28px 26px;
+  text-align: center;
 }
-.memo-card.memo-tpl-slant-chapter .memo-deco-layer::before {
-  content: "";
-  position: absolute;
-  top: -20px;
-  right: 26px;
-  width: 1px;
-  height: 110px;
-  background: var(--memo-rule);
-  transform: rotate(22deg);
+.memo-card.memo-tpl-landscape .memo-dual-avatars {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
-.memo-card.memo-tpl-slant-chapter .memo-title {
-  font-size: 1.45em;
-  font-style: italic;
-  letter-spacing: 0.08em;
+.memo-card.memo-tpl-landscape .memo-dual-imgs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.memo-card.memo-tpl-landscape .memo-dual-img {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 3px rgba(127, 127, 127, 0.14);
+}
+.memo-card.memo-tpl-landscape .memo-dual-names {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.memo-card.memo-tpl-landscape .memo-dual-x {
+  opacity: 0.42;
+  margin: 0 9px;
+  font-weight: 400;
+}
+.memo-card.memo-tpl-landscape .memo-dual-date {
+  font-size: 12px;
+  color: var(--memo-sub);
+  margin-top: 4px;
+}
+.memo-card.memo-tpl-landscape .memo-dual-line {
+  width: 36px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.35;
+  margin: 16px auto 22px;
+}
+.memo-card.memo-tpl-landscape .memo-body {
+  text-align: left;
+}
+.memo-card.memo-tpl-landscape .memo-source-block {
+  display: block;
+  margin-top: 24px;
+  font-size: 13px;
+  color: var(--memo-sub);
+  text-align: center;
+}
+.memo-card.memo-tpl-landscape .memo-source-title::before { content: "／ "; }
+.memo-card.memo-tpl-landscape .memo-watermark { text-align: center; }
+`
+    },
+
+    /* 4. 磁带 (Mixtape) */
+    {
+      id: 'mixtape',
+      name: '磁带',
+      css: `
+.memo-card.memo-tpl-mixtape .memo-inner {
+  padding: 26px 26px 22px;
+}
+.memo-card.memo-tpl-mixtape .memo-tape-strip {
+  display: block;
+  height: 11px;
+  background: repeating-linear-gradient(90deg, currentColor 0 8px, transparent 8px 14px);
+  opacity: 0.34;
+  margin: 0 -8px 20px;
+}
+.memo-card.memo-tpl-mixtape .memo-tape-strip.is-bottom {
+  margin: 22px -8px 12px;
+}
+.memo-card.memo-tpl-mixtape .memo-main-layout {
+  display: grid;
+  grid-template-columns: 98px 1fr;
+  gap: 16px;
+  flex: 1 1 auto;
+}
+.memo-card.memo-tpl-mixtape .memo-mixtape-side {
+  display: flex;
+  flex-direction: column;
+  font-family: "JetBrains Mono", "SF Mono", ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  line-height: 1.8;
+  color: var(--memo-sub);
+}
+.memo-card.memo-tpl-mixtape .memo-mt-track {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--memo-fg);
+  letter-spacing: 0.2em;
+  margin-bottom: 2px;
+}
+.memo-card.memo-tpl-mixtape .memo-mt-side {
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  opacity: 0.72;
+  margin-bottom: 12px;
+}
+.memo-card.memo-tpl-mixtape .memo-body {
+  padding-left: 15px;
+  border-left: 3px solid currentColor;
+}
+.memo-card.memo-tpl-mixtape .memo-p {
+  text-indent: 0;
+}
+.memo-card.memo-tpl-mixtape .memo-watermark {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  margin-top: 6px;
 }
 `
     },
 
-    /* ================= 简约书摘卡 (7) ================= */
+    /* 5. 影帧 (Filmframe) */
     {
-      id: 'classic-card',
-      name: '经典留白',
-      category: 'card',
-      categoryLabel: '简约书摘卡',
-      defaultPaper: 'none',
-      previewColors: ['#ffffff', '#222222', '#c07a56'],
+      id: 'filmframe',
+      name: '影帧',
       css: `
-.memo-card.memo-tpl-classic-card {
-  --memo-bg: #ffffff;
-  --memo-ink: #222222;
-  --memo-muted: #8a8a8a;
-  --memo-accent: #c07a56;
-  --memo-quote: #b05c38;
-  --memo-rule: rgba(0, 0, 0, 0.08);
-  --memo-radius: 16px;
-  --memo-pad-x: 34px;
-  --memo-pad-y: 38px;
+.memo-card.memo-tpl-filmframe {
+  min-height: 440px;
 }
-.memo-card.memo-tpl-classic-card .memo-body::before {
-  content: "“";
-  display: block;
-  font-family: Georgia, serif;
-  font-size: 3.4em;
-  line-height: 0.6;
-  color: var(--memo-accent);
-  opacity: 0.35;
-  margin-bottom: 10px;
+.memo-card.memo-tpl-filmframe .memo-inner {
+  padding: 0;
 }
-`
-    },
-    {
-      id: 'cinema-frame',
-      name: '影帧字幕',
-      category: 'card',
-      categoryLabel: '简约书摘卡',
-      defaultPaper: 'dark',
-      previewColors: ['#111214', '#ece8df', '#d9b574'],
-      css: `
-.memo-card.memo-tpl-cinema-frame {
-  --memo-bg: #111214;
-  --memo-ink: #ece8df;
-  --memo-muted: #938e84;
-  --memo-accent: #d9b574;
-  --memo-quote: #f2cf8d;
-  --memo-rule: rgba(236, 232, 223, 0.14);
-  --memo-radius: 4px;
-  --memo-pad-x: 36px;
-  --memo-pad-y: 52px;
+.memo-card.memo-tpl-filmframe .memo-film-bar {
+  display: flex;
+  height: 24px;
+  background: #0d0d0e;
+  align-items: center;
+  justify-content: space-around;
+  padding: 0 10px;
+  flex: 0 0 auto;
 }
-.memo-card.memo-tpl-cinema-frame .memo-deco-layer {
-  border-top: 22px solid #050506;
-  border-bottom: 22px solid #050506;
+.memo-card.memo-tpl-filmframe .memo-film-hole {
+  width: 12px;
+  height: 8px;
+  background: var(--memo-bg);
+  border-radius: 1.5px;
 }
-.memo-card.memo-tpl-cinema-frame .memo-p {
-  text-align: center;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
-}
-.memo-card.memo-tpl-cinema-frame .memo-title {
-  text-align: center;
-  color: var(--memo-accent);
-  font-size: 1.12em;
-  letter-spacing: 0.2em;
-}
-.memo-card.memo-tpl-cinema-frame .memo-footer {
-  border-top: 0;
+.memo-card.memo-tpl-filmframe .memo-main-layout {
+  padding: 38px 30px 24px;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
   justify-content: center;
 }
+.memo-card.memo-tpl-filmframe .memo-body {
+  text-align: center;
+  font-style: italic;
+}
+.memo-card.memo-tpl-filmframe .memo-p {
+  text-indent: 0;
+}
+.memo-card.memo-tpl-filmframe .memo-source-block {
+  display: block;
+  padding: 0 30px 18px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--memo-sub);
+  letter-spacing: 0.16em;
+  line-height: 1.85;
+}
+.memo-card.memo-tpl-filmframe .memo-source-author {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--memo-fg);
+  margin-bottom: 2px;
+}
+.memo-card.memo-tpl-filmframe .memo-watermark {
+  margin-top: 0;
+  background: #0d0d0e;
+  color: rgba(255, 255, 255, 0.82);
+  opacity: 1;
+  font-size: 10px;
+  padding: 8px 18px;
+  letter-spacing: 0.22em;
+  text-align: right;
+}
 `
     },
+
+    /* 6. 诗笺 (Verse - Vertical Writing) */
     {
-      id: 'vintage-tape',
-      name: '复古磁带',
-      category: 'card',
-      categoryLabel: '简约书摘卡',
-      defaultPaper: 'kraft',
-      previewColors: ['#f3ead8', '#2a241f', '#d95d39'],
+      id: 'verse',
+      name: '诗笺',
       css: `
-.memo-card.memo-tpl-vintage-tape {
-  --memo-bg: #f3ead8;
-  --memo-ink: #2a241f;
-  --memo-muted: #766a5e;
-  --memo-accent: #d95d39;
-  --memo-quote: #c24b29;
-  --memo-rule: rgba(42, 36, 31, 0.18);
-  --memo-radius: 14px;
-  --memo-pad-x: 32px;
-  --memo-pad-y: 36px;
+.memo-card.memo-tpl-verse .memo-inner {
+  padding: 32px 26px 22px;
 }
-.memo-card.memo-tpl-vintage-tape .memo-deco-layer {
-  border: 10px solid #2c2a29;
-  border-radius: 14px;
+.memo-card.memo-tpl-verse .memo-main-layout {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px;
+  align-items: start;
+  flex: 1 1 auto;
 }
-.memo-card.memo-tpl-vintage-tape .memo-inner::before {
-  content: "SIDE A · 90 MIN";
-  display: block;
-  background: var(--memo-accent);
-  color: #fff8ef;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  padding: 5px 12px;
-  border-radius: 4px;
+.memo-card.memo-tpl-verse .memo-body {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.16em;
+  max-height: 400px;
+  justify-self: end;
+}
+.memo-card.memo-tpl-verse .memo-p {
+  text-indent: 2em;
+  margin: 0 0 0 12px;
+}
+.memo-card.memo-tpl-verse .memo-verse-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  color: var(--memo-sub);
+  border-left: 1px solid currentColor;
+  padding: 6px 6px 6px 14px;
+}
+.memo-card.memo-tpl-verse .memo-verse-author {
+  font-size: 15px;
+  color: var(--memo-fg);
+  font-weight: 600;
+}
+.memo-card.memo-tpl-verse .memo-watermark {
+  margin-top: 22px;
+  border-top: 1px solid rgba(127, 127, 127, 0.28);
+  padding-top: 10px;
+}
+`
+    },
+
+    /* 7. 锦书 (Jinshu) */
+    {
+      id: 'jinshu',
+      name: '锦书',
+      css: `
+.memo-card.memo-tpl-jinshu .memo-inner {
+  padding: 32px 30px 24px;
+}
+.memo-card.memo-tpl-jinshu .memo-jinshu-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-bottom: 26px;
+}
+.memo-card.memo-tpl-jinshu .memo-jinshu-vtitle {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: 26px;
+  letter-spacing: 0.36em;
+  line-height: 1.08;
+  font-weight: 600;
+}
+.memo-card.memo-tpl-jinshu .memo-jinshu-vauthor {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: 12px;
+  letter-spacing: 0.28em;
+  color: var(--memo-sub);
+  padding-top: 4px;
+}
+.memo-card.memo-tpl-jinshu .memo-body {
   margin-bottom: 18px;
 }
+.memo-card.memo-tpl-jinshu .memo-source-block {
+  display: block;
+  border-top: 1px solid rgba(127, 127, 127, 0.22);
+  padding-top: 12px;
+  font-size: 12px;
+  color: var(--memo-sub);
+  letter-spacing: 0.08em;
+}
+.memo-card.memo-tpl-jinshu .memo-source-title::before { content: "／ "; }
 `
     },
+
+    /* 8. 日历 (Calendar) */
     {
-      id: 'daily-calendar',
-      name: '单页日历',
-      category: 'card',
-      categoryLabel: '简约书摘卡',
-      defaultPaper: 'cream',
-      previewColors: ['#fcfaf5', '#22201e', '#c94038'],
+      id: 'calendar',
+      name: '日历',
       css: `
-.memo-card.memo-tpl-daily-calendar {
-  --memo-bg: #fcfaf5;
-  --memo-ink: #22201e;
-  --memo-muted: #7f776e;
-  --memo-accent: #c94038;
-  --memo-quote: #b83830;
-  --memo-rule: rgba(34, 32, 30, 0.14);
-  --memo-radius: 10px;
-  --memo-pad-x: 34px;
-  --memo-pad-y: 38px;
+.memo-card.memo-tpl-calendar .memo-inner {
+  padding: 34px 30px 26px;
 }
-.memo-card.memo-tpl-daily-calendar .memo-deco-layer {
-  border-top: 12px solid var(--memo-accent);
+.memo-card.memo-tpl-calendar .memo-cal-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-bottom: 24px;
 }
-.memo-card.memo-tpl-daily-calendar .memo-eyebrow {
-  color: var(--memo-accent);
+.memo-card.memo-tpl-calendar .memo-cal-day {
+  font-size: 62px;
   font-weight: 700;
-  border-bottom: 1.5px solid var(--memo-accent);
-  padding-bottom: 8px;
-  margin-bottom: 16px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
 }
-`
-    },
-    {
-      id: 'poem-vertical',
-      name: '诗笺乌丝栏',
-      category: 'card',
-      categoryLabel: '简约书摘卡',
-      defaultPaper: 'xuan',
-      defaultOrientation: 'vertical',
-      previewColors: ['#f7f1e3', '#27221d', '#a83e36'],
-      css: `
-.memo-card.memo-tpl-poem-vertical {
-  --memo-bg: #f7f1e3;
-  --memo-ink: #27221d;
-  --memo-muted: #7d6f5e;
-  --memo-accent: #a83e36;
-  --memo-quote: #9a372f;
-  --memo-rule: rgba(168, 62, 54, 0.34);
-  --memo-pad-x: 36px;
-  --memo-pad-y: 38px;
+.memo-card.memo-tpl-calendar .memo-cal-monyr {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  margin-top: 8px;
+  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
 }
-.memo-card.memo-tpl-poem-vertical .memo-deco-layer {
-  inset: 14px;
-  border: 2px solid var(--memo-rule);
-  outline: 1px solid var(--memo-rule);
-  outline-offset: 4px;
+.memo-card.memo-tpl-calendar .memo-cal-week {
+  font-size: 12px;
+  color: var(--memo-sub);
+  letter-spacing: 0.16em;
+  margin-top: 5px;
 }
-`
-    },
-    {
-      id: 'tide-silhouette',
-      name: '潮汐剪影',
-      category: 'card',
-      categoryLabel: '简约书摘卡',
-      defaultPaper: 'dark',
-      previewColors: ['#1b2224', '#e0e0d6', '#8cdecd'],
-      css: `
-.memo-card.memo-tpl-tide-silhouette {
-  --memo-bg: #1b2224;
-  --memo-ink: #e0e0d6;
-  --memo-muted: #8ea0a3;
-  --memo-accent: #8cdecd;
-  --memo-quote: #9cead9;
-  --memo-rule: rgba(140, 222, 205, 0.22);
-  --memo-radius: 12px;
-  --memo-pad-x: 38px;
-  --memo-pad-y: 44px;
+.memo-card.memo-tpl-calendar .memo-cal-line {
+  width: 34px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.35;
+  margin-top: 14px;
 }
-.memo-card.memo-tpl-tide-silhouette .memo-deco-layer {
-  background:
-    radial-gradient(circle at 85% 15%, rgba(140, 222, 205, 0.16), transparent 48%),
-    radial-gradient(circle at 12% 92%, rgba(84, 152, 168, 0.18), transparent 52%);
+.memo-card.memo-tpl-calendar .memo-body {
+  margin-bottom: 24px;
 }
-.memo-card.memo-tpl-tide-silhouette .memo-title {
-  color: var(--memo-accent);
+.memo-card.memo-tpl-calendar .memo-source-block {
+  display: block;
+  text-align: center;
+  font-size: 13px;
+  color: var(--memo-sub);
+  letter-spacing: 0.08em;
+  line-height: 1.85;
 }
-`
-    },
-    {
-      id: 'minimal-polaroid',
-      name: '拍立得相纸',
-      category: 'card',
-      categoryLabel: '简约书摘卡',
-      defaultPaper: 'none',
-      previewColors: ['#fefefe', '#2e2e2e', '#6f7d8c'],
-      css: `
-.memo-card.memo-tpl-minimal-polaroid {
-  --memo-bg: #fefefe;
-  --memo-ink: #2e2e2e;
-  --memo-muted: #868e96;
-  --memo-accent: #6f7d8c;
-  --memo-quote: #526478;
-  --memo-rule: rgba(0, 0, 0, 0.08);
-  --memo-radius: 4px;
-  --memo-pad-x: 24px;
-  --memo-pad-y: 24px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
-}
-.memo-card.memo-tpl-minimal-polaroid .memo-body {
-  background: #f5f3ef;
-  padding: 28px 24px;
-  border-radius: 2px;
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.06);
-}
-.memo-card.memo-tpl-minimal-polaroid .memo-footer {
-  border-top: 0;
-  padding-top: 22px;
-  padding-bottom: 10px;
+.memo-card.memo-tpl-calendar .memo-watermark {
+  text-align: center;
 }
 `
     }
-  ];
-
-  const TEMPLATE_CATEGORIES = [
-    { id: 'paper', label: '纸页与书籍' },
-    { id: 'card', label: '简约书摘卡' }
   ];
 
   function getTemplateById(id) {
@@ -1953,7 +1697,6 @@
 
   Memo.templates = {
     BUILTIN_TEMPLATES,
-    TEMPLATE_CATEGORIES,
     getTemplateById,
     getAllTemplatesCss
   };
@@ -1969,6 +1712,9 @@
   const { generatePaperTile } = Memo.papers;
 
   const CN_NUMS = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+  const MONTHS_EN = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+  const WEEKDAYS_CN = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
   function toChineseNum(n) {
     if (n <= 10) return CN_NUMS[n] || String(n);
     if (n < 20) return '十' + (n % 10 ? CN_NUMS[n % 10] : '');
@@ -1977,25 +1723,24 @@
     return (CN_NUMS[tens] || tens) + '十' + (ones ? CN_NUMS[ones] : '');
   }
 
-  function resolveAvatarUrl(settings) {
-    if (!settings.showAvatar || settings.avatarSource === 'none') return '';
-    if (settings.avatarSource === 'custom' && settings.customAvatarData) {
-      return settings.customAvatarData;
-    }
-    const meta = getCurrentChatMeta();
-    return settings.avatarSource === 'user' ? meta.userAvatar : meta.charAvatar;
+  function parseCalendarInfo(dateStr) {
+    let d = new Date();
+    const m = /(\d{4})[./-](\d{1,2})[./-](\d{1,2})/.exec(String(dateStr || ''));
+    if (m) d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return {
+      day: String(d.getDate()).padStart(2, '0'),
+      monYr: `${MONTHS_EN[d.getMonth()]} · ${d.getFullYear()}`,
+      week: WEEKDAYS_CN[d.getDay()]
+    };
   }
 
-  // Split entries into pages for paged mode (approximate char budget per page based on fontSize & pageHeight)
   function paginateEntries(entries, settings) {
-    if (settings.pageMode !== 'paged' || entries.length === 0) {
-      return [entries];
-    }
-    const usableW = Math.max(200, (settings.cardWidth || 420) - 80);
+    if (settings.pageMode !== 'paged' || entries.length === 0) return [entries];
+    const usableW = Math.max(200, (settings.cardWidth || 380) - 68);
     const fontSize = Math.max(12, settings.fontSize || 18);
     const charsPerLine = Math.max(10, Math.floor(usableW / (fontSize * (1 + (settings.letterSpacing || 0.04)))));
-    const linePx = fontSize * (settings.lineHeight || 1.85);
-    const usableH = Math.max(240, (settings.pageHeight || 560) - 170);
+    const linePx = fontSize * (settings.lineHeight || 1.95);
+    const usableH = Math.max(220, (settings.pageHeight || 540) - 180);
     const linesPerPage = Math.max(5, Math.floor(usableH / linePx));
     const budget = Math.max(60, Math.floor(charsPerLine * linesPerPage * 0.88));
 
@@ -2005,71 +1750,36 @@
 
     for (const ent of entries) {
       const paras = String(ent.text || '').split(/\r?\n/);
-      // If a single entry fits, push it; otherwise split by paragraphs
       const entCost = paras.reduce((s, p) => s + Math.max(charsPerLine, p.length + charsPerLine * 0.4), 0);
       if (current.length > 0 && used + entCost > budget) {
         pages.push(current);
         current = [];
         used = 0;
       }
-      if (entCost <= budget) {
-        current.push(ent);
-        used += entCost;
-      } else {
-        // Split large entry by paragraph chunks
-        let buf = [];
-        let bufCost = 0;
-        for (const p of paras) {
-          const c = Math.max(charsPerLine, p.length + charsPerLine * 0.4);
-          if (buf.length > 0 && used + bufCost + c > budget) {
-            current.push({ ...ent, text: buf.join('\n'), marks: [] });
-            pages.push(current);
-            current = [];
-            used = 0;
-            buf = [p];
-            bufCost = c;
-          } else {
-            buf.push(p);
-            bufCost += c;
-          }
-        }
-        if (buf.length) {
-          current.push({ ...ent, text: buf.join('\n'), marks: [] });
-          used += bufCost;
-        }
-      }
+      current.push(ent);
+      used += entCost;
     }
     if (current.length) pages.push(current);
     return pages.length ? pages : [entries];
   }
 
-  function buildCardInlineVars(settings, tpl) {
-    const vars = [];
+  function buildCardInlineVars(settings) {
+    const pal = Memo.store.resolvePalette(settings);
     const bodyFont = resolveFontStack(settings.fontBody, settings.fontLatin);
-    vars.push(`--memo-font-body:${bodyFont}`);
-    if (settings.fontTitle && settings.fontTitle !== 'inherit') {
-      vars.push(`--memo-font-title:${resolveFontStack(settings.fontTitle, settings.fontLatin)}`);
-    }
-    vars.push(`--memo-font-size:${settings.fontSize || 18}px`);
-    vars.push(`--memo-line-height:${settings.lineHeight || 1.85}`);
-    vars.push(`--memo-letter-spacing:${settings.letterSpacing ?? 0.04}em`);
-    vars.push(`--memo-card-width:${settings.cardWidth || 420}px`);
-    vars.push(`--memo-paper-opacity:${((settings.paperStrength ?? 28) / 100).toFixed(2)}`);
-
-    if (settings.paperTint === 'custom' && settings.paperCustomColor) {
-      vars.push(`--memo-bg:${settings.paperCustomColor}`);
-    }
-    if (settings.inkColor && settings.inkColor !== 'auto') {
-      vars.push(`--memo-ink:${settings.inkColor}`);
-    }
-    if (settings.accentColor && settings.accentColor !== 'auto') {
-      vars.push(`--memo-accent:${settings.accentColor}`);
-    }
-    if (settings.quoteColor && settings.quoteColor !== 'auto') {
-      vars.push(`--memo-quote:${settings.quoteColor}`);
-    }
+    const vars = [
+      `--memo-bg:${pal.bg}`,
+      `--memo-fg:${pal.fg}`,
+      `--memo-sub:${pal.sub}`,
+      `--memo-accent:${pal.accent}`,
+      `--memo-font-body:${bodyFont}`,
+      `--memo-font-size:${settings.fontSize || 18}px`,
+      `--memo-line-height:${settings.lineHeight || 1.95}`,
+      `--memo-letter-spacing:${settings.letterSpacing ?? 0.04}em`,
+      `--memo-card-width:${settings.cardWidth || 380}px`,
+      `--memo-paper-opacity:${((settings.paperStrength ?? 22) / 100).toFixed(2)}`
+    ];
     if (settings.pageMode === 'paged') {
-      vars.push(`min-height:${settings.pageHeight || 560}px`);
+      vars.push(`min-height:${settings.pageHeight || 540}px`);
     }
     return vars.join(';');
   }
@@ -2079,39 +1789,37 @@
     const pages = paginateEntries(draft.entries || [], settings);
     const total = pages.length;
     const terms = collectMaskTerms(settings, draft);
+    const chatMeta = getCurrentChatMeta();
 
-    const paperKind = settings.paperTexture === 'auto'
-      ? (tpl.defaultPaper || 'none')
-      : settings.paperTexture;
-    const paperTileUrl = generatePaperTile(paperKind);
+    const paperTileUrl = generatePaperTile(settings.paperTexture);
     const paperStyle = paperTileUrl ? ` style="background-image:url('${paperTileUrl}')"` : '';
 
-    const isVertical = settings.orientation === 'vertical';
     const cardClasses = [
       'memo-card',
       `memo-tpl-${tpl.id}`,
-      isVertical ? 'memo-vertical' : '',
       settings.transparentBg ? 'memo-transparent' : ''
     ].filter(Boolean).join(' ');
 
-    const cardStyle = buildCardInlineVars(settings, tpl);
-    const avatarUrl = resolveAvatarUrl(settings);
+    const cardStyle = buildCardInlineVars(settings);
 
-    const bookText = draft.bookName?.trim() ? `《${escapeHtml(draft.bookName.trim())}》` : '';
-    const chapterText = draft.chapter?.trim() ? escapeHtml(draft.chapter.trim()) : '';
-    const titleText = (settings.showTitle && draft.title?.trim()) ? escapeHtml(draft.title.trim()) : '';
-    const hasHeader = Boolean(bookText || chapterText || titleText);
-
-    const authorHtml = draft.author?.trim()
-      ? applyMaskingToText(draft.author.trim(), terms, settings)
+    const charAv = settings.showAvatar && settings.avatarSource !== 'none'
+      ? (settings.avatarSource === 'user' ? chatMeta.userAvatar : chatMeta.charAvatar)
       : '';
-    const dateHtml = (settings.showDate && draft.date?.trim()) ? escapeHtml(draft.date.trim()) : '';
-    const watermarkHtml = (settings.showWatermark && settings.watermarkText?.trim())
+    const userAv = settings.showAvatar ? chatMeta.userAvatar : '';
+
+    const authorHtml = draft.author?.trim() ? applyMaskingToText(draft.author.trim(), terms, settings) : '未命名角色';
+    const userHtml = draft.userName?.trim() ? applyMaskingToText(draft.userName.trim(), terms, settings) : '我';
+    const bookRaw = draft.bookName?.trim() || draft.title?.trim() || '';
+    const bookHtml = bookRaw ? escapeHtml(bookRaw) : '';
+    const chapterHtml = draft.chapter?.trim() ? escapeHtml(draft.chapter.trim()) : '';
+    const dateHtml = settings.showDate && draft.date?.trim() ? escapeHtml(draft.date.trim()) : '';
+    const watermarkHtml = settings.showWatermark && settings.watermarkText?.trim()
       ? escapeHtml(settings.watermarkText.trim())
       : '';
+    const cal = parseCalendarInfo(draft.date);
+    const filmHoles = Array.from({ length: 12 }, () => '<span class="memo-film-hole"></span>').join('');
 
     return pages.map((pageEntries, idx) => {
-      const isLast = idx === total - 1;
       const bodyHtml = pageEntries.length
         ? pageEntries.map((ent, eIdx) => {
             const divider = eIdx > 0 && ent.join === 'divider'
@@ -2119,37 +1827,88 @@
               : '';
             return `${divider}<div class="memo-entry" data-entry-id="${escapeHtml(ent.id)}">${renderEntryParagraphsHtml(ent, settings, draft)}</div>`;
           }).join('')
-        : '<div class="memo-entry"><p class="memo-p" style="opacity:0.45">暂无摘录文字。可在聊天中划选文字、使用翻页阅读「点句连选」，或在下方直接输入。</p></div>';
+        : '<div class="memo-entry"><p class="memo-p" style="opacity:0.45">在聊天里划选任意文字，点击「书摘」即可立即生成卡片。</p></div>';
 
-      const showMetaThisPage = settings.showMeta && isLast;
       const pageNumHtml = total > 1 ? `<div class="memo-page-num">${toChineseNum(idx + 1)} / ${toChineseNum(total)}</div>` : '';
-      const hasFooter = Boolean((showMetaThisPage && (authorHtml || dateHtml || avatarUrl)) || pageNumHtml || watermarkHtml);
 
       return `<article class="${cardClasses}" data-template="${escapeHtml(tpl.id)}" data-page-index="${idx}" style="${cardStyle}">
   <div class="memo-paper-layer"${paperStyle}></div>
-  <div class="memo-fx-layer"></div>
-  <div class="memo-deco-layer"></div>
   <div class="memo-inner">
-    <header class="memo-header${hasHeader ? '' : ' is-empty'}">
-      ${(bookText || chapterText) ? `<div class="memo-eyebrow"><span class="memo-book">${bookText}</span><span class="memo-chapter">${chapterText}</span></div>` : ''}
-      ${titleText ? `<h1 class="memo-title">${titleText}</h1>` : ''}
-    </header>
-    <div class="memo-media-slot"></div>
-    <main class="memo-body">${bodyHtml}</main>
-    <div class="memo-social-slot"></div>
-    <footer class="memo-footer${hasFooter ? '' : ' is-empty'}">
-      ${showMetaThisPage && (authorHtml || dateHtml || avatarUrl) ? `<div class="memo-author-wrap">
-        ${avatarUrl ? `<img class="memo-avatar" src="${escapeHtml(avatarUrl)}" crossorigin="anonymous" alt="" />` : ''}
-        <div class="memo-author-text">
-          ${authorHtml ? `<span class="memo-author">${authorHtml}</span>` : ''}
-          ${dateHtml ? `<span class="memo-date">${dateHtml}</span>` : ''}
-        </div>
-      </div>` : '<div></div>'}
-      ${pageNumHtml}
-      ${watermarkHtml ? `<div class="memo-watermark">${watermarkHtml}</div>` : ''}
-    </footer>
+    <div class="memo-film-bar">${filmHoles}</div>
+    <div class="memo-tape-strip"></div>
+
+    <!-- Classic Head -->
+    <div class="memo-classic-head">
+      ${charAv ? `<img class="memo-avatar-img" src="${escapeHtml(charAv)}" crossorigin="anonymous" alt="" />` : ''}
+      <div>
+        <div class="memo-classic-name">${authorHtml}</div>
+        ${dateHtml ? `<div class="memo-classic-date">${dateHtml}</div>` : ''}
+      </div>
+    </div>
+
+    <!-- Portrait Head -->
+    <div class="memo-portrait-head">
+      ${charAv ? `<img class="memo-portrait-avatar" src="${escapeHtml(charAv)}" crossorigin="anonymous" alt="" />` : ''}
+      <div class="memo-portrait-name">${authorHtml}</div>
+      ${dateHtml ? `<div class="memo-portrait-date">${dateHtml}</div>` : ''}
+      <div class="memo-portrait-line"></div>
+    </div>
+
+    <!-- Landscape Dual-Avatar Head -->
+    <div class="memo-dual-avatars">
+      <div class="memo-dual-imgs">
+        ${charAv ? `<img class="memo-dual-img" src="${escapeHtml(charAv)}" crossorigin="anonymous" alt="" />` : ''}
+        ${userAv ? `<img class="memo-dual-img" src="${escapeHtml(userAv)}" crossorigin="anonymous" alt="" />` : ''}
+      </div>
+      <div class="memo-dual-names">${authorHtml}<span class="memo-dual-x">×</span>${userHtml}</div>
+      ${dateHtml ? `<div class="memo-dual-date">${dateHtml}</div>` : ''}
+      <div class="memo-dual-line"></div>
+    </div>
+
+    <!-- Jinshu Head -->
+    <div class="memo-jinshu-head">
+      <div class="memo-jinshu-vtitle">${bookHtml || authorHtml}</div>
+      <div class="memo-jinshu-vauthor">${bookHtml ? authorHtml : (dateHtml || '书摘')}</div>
+    </div>
+
+    <!-- Calendar Head -->
+    <div class="memo-cal-block">
+      <div class="memo-cal-day">${cal.day}</div>
+      <div class="memo-cal-monyr">${cal.monYr}</div>
+      <div class="memo-cal-week">${cal.week}</div>
+      <div class="memo-cal-line"></div>
+    </div>
+
+    <!-- Main Layout (handles Mixtape left rail & Verse vertical rail cleanly) -->
+    <div class="memo-main-layout">
+      <div class="memo-mixtape-side">
+        <div class="memo-mt-track">NO.${String(idx + 1).padStart(2, '0')}</div>
+        <div class="memo-mt-side">SIDE A · 90M</div>
+        <div>${authorHtml}</div>
+        ${bookHtml ? `<div>${bookHtml}</div>` : ''}
+        ${dateHtml ? `<div>${dateHtml}</div>` : ''}
+      </div>
+
+      <main class="memo-body">${bodyHtml}</main>
+
+      <div class="memo-verse-side">
+        <span class="memo-verse-author">${authorHtml}</span>
+        ${bookHtml ? `<span>${bookHtml}</span>` : ''}
+        ${dateHtml ? `<span>${dateHtml}</span>` : ''}
+      </div>
+    </div>
+
+    <!-- Source / Attribution Block -->
+    <div class="memo-source-block">
+      ${(bookHtml || chapterHtml) ? `<div class="memo-source-title">${bookHtml}${chapterHtml ? ' · ' + chapterHtml : ''}</div>` : ''}
+      <div class="memo-source-author">${authorHtml}${dateHtml ? ' · ' + dateHtml : ''}</div>
+    </div>
+
+    <div class="memo-tape-strip is-bottom"></div>
+    ${pageNumHtml}
+    ${watermarkHtml ? `<div class="memo-watermark">${watermarkHtml}</div>` : ''}
+    <div class="memo-film-bar">${filmHoles}</div>
   </div>
-  <div class="memo-sticker-layer"></div>
 </article>`;
     });
   }
@@ -2397,20 +2156,78 @@
 
   /* ===== src/selection/picker.js ===== */
   {
-  const { host, doc, listen, onCleanup, toast, escapeHtml, isReadPluginActive } = Memo.env;
+  const { host, doc, listen, onCleanup, toast } = Memo.env;
 
-  /* =========================================================
-   * 1. Normal Chat Mode: Floating Selection Bubble (ShadowDOM)
-   * ========================================================= */
   let bubbleHost = null;
   let bubbleShadow = null;
-  let selectionTimer = null;
-  let undoTimer = null;
-  let currentSelectionText = '';
-  let currentSourceMes = null;
-  let lastAddedEntryId = '';
-  let isTouchPointer = false;
+  let anchorBanner = null;
+  let basketPill = null;
 
+  let selectionTimer = null;
+  let isTouchPointer = false;
+  let currentSelectionText = '';
+  let currentRange = null;
+  let currentSourceMes = null;
+
+  // Two-point selection anchor (like book-excerpt's 「两点选线」)
+  let startAnchor = null; // { node, offset, mesEl }
+
+  /* =========================================================
+   * 1. Prose Extractor (preserves *italic* and ~~strike~~)
+   * ========================================================= */
+  function extractProseWithMarkdown(rootEl) {
+    const parts = [];
+    const OMIT = 'script,style,noscript,template,button,input,textarea,select,svg,.mes_buttons,.mes_edit_buttons,.mes_reasoning,.mes_reasoning_details,.mes_edit_area,[hidden],[aria-hidden="true"]';
+    const BLOCK = /^(p|div|li|blockquote|h[1-6]|section|article|tr)$/i;
+
+    function pushNewline() {
+      if (parts.length && !parts[parts.length - 1].endsWith('\n')) parts.push('\n');
+    }
+
+    function walk(node) {
+      if (!node) return;
+      if (node.nodeType === 3) {
+        if (node.data) parts.push(node.data);
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      if (node.matches && node.matches(OMIT)) return;
+      const tag = node.tagName.toLowerCase();
+      if (tag === 'br') { parts.push('\n'); return; }
+      if (tag === 'em' || tag === 'i') {
+        const inner = node.textContent.trim();
+        if (inner) parts.push('*' + inner + '*');
+        return;
+      }
+      if (tag === 'del' || tag === 's' || tag === 'strike') {
+        const inner = node.textContent.trim();
+        if (inner) parts.push('~~' + inner + '~~');
+        return;
+      }
+      const isBlock = BLOCK.test(tag);
+      if (isBlock) pushNewline();
+      for (const child of node.childNodes) walk(child);
+      if (isBlock) pushNewline();
+    }
+
+    walk(rootEl);
+    return parts.join('').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  function extractFormattedRangeText(range) {
+    try {
+      const frag = range.cloneContents();
+      const div = doc.createElement('div');
+      div.appendChild(frag);
+      return extractProseWithMarkdown(div);
+    } catch (_) {
+      return range.toString().trim();
+    }
+  }
+
+  /* =========================================================
+   * 2. Compact WeRead-Style Floating Selection Bar
+   * ========================================================= */
   function ensureBubble() {
     if (bubbleHost && bubbleHost.isConnected) return;
     bubbleHost = doc.createElement('div');
@@ -2420,23 +2237,24 @@
     bubbleShadow.innerHTML = `
       <style>
         :host { all: initial; }
-        .pill {
+        .bar {
           display: flex;
           align-items: center;
           gap: 2px;
-          padding: 3px;
+          padding: 4px;
           border-radius: 999px;
-          background: rgba(24, 26, 31, 0.94);
+          background: rgba(24, 24, 27, 0.94);
           border: 1px solid rgba(255, 255, 255, 0.14);
-          box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
-          backdrop-filter: blur(10px);
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36);
+          backdrop-filter: blur(14px);
+          -webkit-backdrop-filter: blur(14px);
           font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
         }
         button {
           appearance: none;
           border: 0;
           background: transparent;
-          color: #f4f1ea;
+          color: #f3f1ec;
           font-size: 13px;
           font-weight: 500;
           padding: 6px 12px;
@@ -2444,102 +2262,189 @@
           cursor: pointer;
           white-space: nowrap;
           line-height: 1.2;
+          transition: background 0.14s;
         }
         button:hover, button:active {
           background: rgba(255, 255, 255, 0.14);
         }
-        #btn-add {
-          color: #f5d393;
+        #btn-card {
+          color: #f2cf8d;
+          font-weight: 600;
         }
         .sep {
           width: 1px;
-          height: 14px;
+          height: 13px;
           background: rgba(255, 255, 255, 0.16);
         }
       </style>
-      <div class="pill">
-        <button id="btn-add" type="button">+ 摘录</button>
+      <div class="bar">
+        <button id="btn-card" type="button">书摘</button>
         <span class="sep"></span>
-        <button id="btn-open" type="button">打开书摘</button>
+        <button id="btn-collect" type="button">+ 收集</button>
+        <span class="sep"></span>
+        <button id="btn-anchor" type="button">设为开头</button>
       </div>
     `;
 
-    const preventLose = (e) => {
+    const stop = (e) => {
       if (e.cancelable) e.preventDefault();
       e.stopPropagation();
     };
-    bubbleShadow.addEventListener('mousedown', preventLose);
+    bubbleShadow.addEventListener('mousedown', stop);
     bubbleShadow.addEventListener('pointerdown', (e) => e.stopPropagation());
     bubbleShadow.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    bubbleShadow.getElementById('btn-add').addEventListener('click', (e) => {
+    // Direct open card with this selection
+    bubbleShadow.getElementById('btn-card').addEventListener('click', (e) => {
       e.stopPropagation();
-      clearTimeout(undoTimer);
-      if (lastAddedEntryId) {
-        Memo.store.removeEntry(lastAddedEntryId);
-        lastAddedEntryId = '';
-        hideBubble();
-        toast('已撤销该条摘录', 'info');
-        return;
-      }
-      if (!currentSelectionText) {
-        hideBubble();
-        return;
-      }
+      if (!currentSelectionText) { hideBubble(); return; }
       const sourceChar = currentSourceMes?.querySelector('.name_text')?.textContent?.trim() || '';
       const mesId = currentSourceMes?.getAttribute('mesid') || null;
-      const ent = Memo.store.addEntry(currentSelectionText, { sourceChar, mesId });
-      if (ent) {
-        lastAddedEntryId = ent.id;
-        currentSelectionText = '';
-        bubbleShadow.getElementById('btn-add').textContent = '已收录 · 撤销';
-        try { doc.getSelection()?.removeAllRanges(); } catch (_) {}
-        undoTimer = setTimeout(hideBubble, 2800);
-      }
-    });
-
-    bubbleShadow.getElementById('btn-open').addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (currentSelectionText && !lastAddedEntryId) {
-        const sourceChar = currentSourceMes?.querySelector('.name_text')?.textContent?.trim() || '';
-        const mesId = currentSourceMes?.getAttribute('mesid') || null;
+      // If basket already has items, append; otherwise set as clean single excerpt
+      if (Memo.store.getDraft().entries.length > 0) {
         Memo.store.addEntry(currentSelectionText, { sourceChar, mesId });
-        try { doc.getSelection()?.removeAllRanges(); } catch (_) {}
+      } else {
+        Memo.store.setSingleEntry(currentSelectionText, { sourceChar, mesId });
       }
+      clearStartAnchor();
+      try { doc.getSelection()?.removeAllRanges(); } catch (_) {}
       hideBubble();
       Memo.editor.open();
+    });
+
+    // Add to multi-excerpt basket without leaving reading
+    bubbleShadow.getElementById('btn-collect').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!currentSelectionText) { hideBubble(); return; }
+      const sourceChar = currentSourceMes?.querySelector('.name_text')?.textContent?.trim() || '';
+      const mesId = currentSourceMes?.getAttribute('mesid') || null;
+      Memo.store.addEntry(currentSelectionText, { sourceChar, mesId });
+      clearStartAnchor();
+      try { doc.getSelection()?.removeAllRanges(); } catch (_) {}
+      hideBubble();
+      syncBasketPill();
+      toast(`已收集第 ${Memo.store.getDraft().entries.length} 段，可继续选字或点右下角「书摘篮」出图`, 'success');
+    });
+
+    // Two-point range selection: 设为开头 / 设为结尾
+    bubbleShadow.getElementById('btn-anchor').addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!currentRange) { hideBubble(); return; }
+
+      if (!startAnchor) {
+        startAnchor = {
+          node: currentRange.startContainer,
+          offset: currentRange.startOffset,
+          mesEl: currentSourceMes
+        };
+        try { doc.getSelection()?.removeAllRanges(); } catch (_) {}
+        hideBubble();
+        showAnchorBanner();
+        return;
+      }
+
+      // Complete two-point range!
+      try {
+        const merged = doc.createRange();
+        const cmp = startAnchor.node.compareDocumentPosition(currentRange.endContainer);
+        if (cmp & Node.DOCUMENT_POSITION_PRECEDING) {
+          // User selected end before start -> swap gracefully
+          merged.setStart(currentRange.startContainer, currentRange.startOffset);
+          merged.setEnd(startAnchor.node, startAnchor.offset);
+        } else {
+          merged.setStart(startAnchor.node, startAnchor.offset);
+          merged.setEnd(currentRange.endContainer, currentRange.endOffset);
+        }
+        const sel = doc.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(merged);
+        clearStartAnchor();
+        checkSelection();
+      } catch (_) {
+        clearStartAnchor();
+        toast('起止点不在同一对话区域，请重新设置开头', 'warning');
+      }
     });
 
     doc.body.appendChild(bubbleHost);
   }
 
+  function showAnchorBanner() {
+    if (!anchorBanner || !anchorBanner.isConnected) {
+      anchorBanner = doc.createElement('div');
+      anchorBanner.id = 'memo-anchor-banner';
+      anchorBanner.style.cssText = [
+        'position:fixed', 'left:50%', 'bottom:max(20px, env(safe-area-inset-bottom))',
+        'transform:translateX(-50%)', 'z-index:2147483644',
+        'display:flex', 'align-items:center', 'gap:10px',
+        'padding:8px 14px', 'border-radius:999px',
+        'background:rgba(24,24,27,0.94)', 'color:#f3f1ec',
+        'border:1px solid rgba(242,207,141,0.45)',
+        'box-shadow:0 8px 24px rgba(0,0,0,0.35)',
+        'font-size:12px', 'font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif',
+        'white-space:nowrap'
+      ].join(';');
+      anchorBanner.innerHTML = `<span style="color:#f2cf8d;">已设开头</span><span>请选中结尾几个字，点「设为结尾」</span>`;
+      const cancel = doc.createElement('button');
+      cancel.type = 'button';
+      cancel.textContent = '取消';
+      cancel.style.cssText = 'border:0;background:rgba(255,255,255,0.14);color:#fff;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;';
+      cancel.onclick = clearStartAnchor;
+      anchorBanner.appendChild(cancel);
+      doc.body.appendChild(anchorBanner);
+    }
+    anchorBanner.style.display = 'flex';
+  }
+
+  function clearStartAnchor() {
+    startAnchor = null;
+    if (anchorBanner) anchorBanner.style.display = 'none';
+  }
+
+  function syncBasketPill() {
+    const count = Memo.store.getDraft().entries.length;
+    if (count <= 0) {
+      if (basketPill) basketPill.style.display = 'none';
+      return;
+    }
+    if (!basketPill || !basketPill.isConnected) {
+      basketPill = doc.createElement('button');
+      basketPill.id = 'memo-basket-pill';
+      basketPill.type = 'button';
+      basketPill.style.cssText = [
+        'position:fixed', 'right:16px', 'bottom:max(72px, calc(env(safe-area-inset-bottom) + 56px))',
+        'z-index:2147483630', 'border:1px solid rgba(242,207,141,0.45)',
+        'background:rgba(24,24,27,0.92)', 'color:#f2cf8d',
+        'border-radius:999px', 'padding:8px 14px', 'font-size:13px', 'font-weight:600',
+        'box-shadow:0 6px 20px rgba(0,0,0,0.32)', 'backdrop-filter:blur(10px)',
+        'cursor:pointer', 'font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif'
+      ].join(';');
+      basketPill.onclick = () => Memo.editor.open();
+      doc.body.appendChild(basketPill);
+    }
+    basketPill.textContent = `书摘篮 (${count})`;
+    basketPill.style.display = Memo.editor.isOpen() ? 'none' : 'inline-flex';
+  }
+
   function hideBubble() {
-    clearTimeout(undoTimer);
-    lastAddedEntryId = '';
     currentSelectionText = '';
+    currentRange = null;
     currentSourceMes = null;
     if (bubbleHost) bubbleHost.style.display = 'none';
   }
 
-  function extractFormattedRangeText(range) {
-    const frag = range.cloneContents();
-    const div = doc.createElement('div');
-    div.appendChild(frag);
-    return extractProseWithMarkdown(div);
-  }
-
   function checkSelection() {
-    if (Memo.env.isDisposed() || Memo.editor.isOpen() || isSentencePickerOpen()) return;
+    if (Memo.env.isDisposed() || Memo.editor.isOpen()) return;
     const sel = doc.getSelection();
     if (!sel || !sel.rangeCount || sel.isCollapsed) {
-      if (!lastAddedEntryId) hideBubble();
+      hideBubble();
       return;
     }
     const range = sel.getRangeAt(0);
     const toEl = (n) => (n && n.nodeType === 1 ? n : n?.parentElement);
-    const startMesText = toEl(range.startContainer)?.closest?.('#chat .mes_text');
-    const endMesText = toEl(range.endContainer)?.closest?.('#chat .mes_text');
-    if (!startMesText || startMesText !== endMesText) {
+    const startMes = toEl(range.startContainer)?.closest?.('#chat .mes');
+    const endMes = toEl(range.endContainer)?.closest?.('#chat .mes');
+    if (!startMes || !endMes) {
       hideBubble();
       return;
     }
@@ -2554,13 +2459,11 @@
     if (rect.width === 0 && rect.height === 0) return;
 
     ensureBubble();
-    clearTimeout(undoTimer);
-    lastAddedEntryId = '';
     currentSelectionText = text;
-    currentSourceMes = startMesText.closest('.mes');
+    currentRange = range.cloneRange();
+    currentSourceMes = startMes;
 
-    const count = Memo.store.getDraft().entries.length;
-    bubbleShadow.getElementById('btn-add').textContent = `+ 摘录 (${count + 1})`;
+    bubbleShadow.getElementById('btn-anchor').textContent = startAnchor ? '设为结尾' : '设为开头';
     bubbleHost.style.display = 'block';
 
     const box = bubbleHost.getBoundingClientRect();
@@ -2570,7 +2473,6 @@
     const vw = vv?.width || host.innerWidth;
     const vh = vv?.height || host.innerHeight;
 
-    // On touch devices, place BELOW selection to avoid native iOS/Android copy/search bar above
     let targetX = rect.left + rect.width / 2 - box.width / 2;
     let targetY;
     if (isTouchPointer) {
@@ -2593,294 +2495,28 @@
 
   function queueCheckSelection() {
     clearTimeout(selectionTimer);
-    selectionTimer = setTimeout(checkSelection, isTouchPointer ? 90 : 50);
+    selectionTimer = setTimeout(checkSelection, isTouchPointer ? 85 : 45);
   }
 
-  /* =========================================================
-   * 2. Prose Extractor (preserves *italic* and ~~strike~~)
-   * ========================================================= */
-  function extractProseWithMarkdown(rootEl) {
-    const parts = [];
-    const OMIT = 'script,style,noscript,template,button,input,textarea,select,svg,.mes_buttons,.mes_edit_buttons,.mes_reasoning,.mes_reasoning_details,.mes_edit_area,[hidden],[aria-hidden="true"]';
-    const BLOCK = /^(p|div|li|blockquote|h[1-6]|section|article|tr)$/i;
-
-    function pushNewline() {
-      if (parts.length && !parts[parts.length - 1].endsWith('\n')) {
-        parts.push('\n');
-      }
-    }
-
-    function walk(node) {
-      if (!node) return;
-      if (node.nodeType === 3) {
-        if (node.data) parts.push(node.data);
-        return;
-      }
-      if (node.nodeType !== 1) return;
-      if (node.matches && node.matches(OMIT)) return;
-      const tag = node.tagName.toLowerCase();
-      if (tag === 'br') {
-        parts.push('\n');
-        return;
-      }
-      if (tag === 'em' || tag === 'i') {
-        const inner = node.textContent.trim();
-        if (inner) parts.push('*' + inner + '*');
-        return;
-      }
-      if (tag === 'del' || tag === 's' || tag === 'strike') {
-        const inner = node.textContent.trim();
-        if (inner) parts.push('~~' + inner + '~~');
-        return;
-      }
-      const isBlock = BLOCK.test(tag);
-      if (isBlock) pushNewline();
-      for (const child of node.childNodes) walk(child);
-      if (isBlock) pushNewline();
-    }
-
-    walk(rootEl);
-    return parts
-      .join('')
-      .replace(/[ \t]+\n/g, '\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-  }
-
-  /* =========================================================
-   * 3. Reading-Mode Exclusive: Tap-Sentence Range Picker
-   * ========================================================= */
-  let pickerOverlay = null;
-
-  function isSentencePickerOpen() {
-    return Boolean(pickerOverlay && pickerOverlay.isConnected);
-  }
-
-  function findBestVisibleMessage() {
-    const chat = doc.getElementById('chat');
-    if (!chat) return null;
-    const messages = Array.from(chat.querySelectorAll('.mes')).filter((m) => m.querySelector('.mes_text'));
-    if (!messages.length) return null;
-
-    const cx = host.innerWidth / 2;
-    const cy = host.innerHeight / 2;
-
-    // Prefer message currently overlapping viewport center (works for both vertical scroll & horizontal paginated `read`)
-    let best = null;
-    let bestDist = Infinity;
-    for (const m of messages) {
-      const r = m.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
-      if (r.left <= cx && r.right >= cx && r.top <= cy && r.bottom >= cy) {
-        return m;
-      }
-      const mx = (r.left + r.right) / 2;
-      const my = (r.top + r.bottom) / 2;
-      const d = Math.hypot(mx - cx, my - cy);
-      if (d < bestDist) {
-        bestDist = d;
-        best = m;
-      }
-    }
-    return best || messages[messages.length - 1];
-  }
-
-  function closeSentencePicker() {
-    if (pickerOverlay) {
-      pickerOverlay.remove();
-      pickerOverlay = null;
-    }
-  }
-
-  function openSentencePicker(targetMesEl) {
-    hideBubble();
-    closeSentencePicker();
-
-    const mesEl = targetMesEl || findBestVisibleMessage();
-    if (!mesEl) {
-      toast('当前聊天中没有可摘录的正文消息', 'warning');
-      return;
-    }
-
-    const mesText = mesEl.querySelector('.mes_text');
-    const rawProse = mesText ? extractProseWithMarkdown(mesText) : '';
-    const sentences = Memo.typography.splitIntoSentences(rawProse);
-
-    if (!sentences.length) {
-      toast('该条消息没有可拆分的正文句子', 'warning');
-      return;
-    }
-
-    const sourceChar = mesEl.querySelector('.name_text')?.textContent?.trim() || '';
-    const mesId = mesEl.getAttribute('mesid') || null;
-    const selectedIndices = new Set();
-    let anchorStart = null;
-
-    const overlay = doc.createElement('div');
-    overlay.id = 'memo-sentence-picker';
-    overlay.className = 'memo-picker-overlay';
-    overlay.innerHTML = `
-      <div class="memo-picker-sheet">
-        <div class="memo-picker-head">
-          <div class="memo-picker-title-wrap">
-            <span class="memo-picker-title">点句连选</span>
-            <span class="memo-picker-hint" id="memo-picker-hint">点第 1 句设开头，点第 2 句自动连选中间</span>
-          </div>
-          <button type="button" class="memo-icon-btn" id="memo-picker-close" aria-label="关闭">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-        <div class="memo-picker-body" id="memo-picker-body"></div>
-        <div class="memo-picker-foot">
-          <div class="memo-picker-foot-left">
-            <button type="button" class="memo-btn-ghost" id="memo-picker-all">全选</button>
-            <button type="button" class="memo-btn-ghost" id="memo-picker-clear">重置</button>
-            <span class="memo-picker-count" id="memo-picker-count">已选 0 句</span>
-          </div>
-          <div class="memo-picker-foot-right">
-            <button type="button" class="memo-btn-secondary" id="memo-picker-add">+ 收进草稿</button>
-            <button type="button" class="memo-btn-primary" id="memo-picker-go">立即出图</button>
-          </div>
-        </div>
-      </div>
-    `;
-
-    const bodyEl = overlay.querySelector('#memo-picker-body');
-    const countEl = overlay.querySelector('#memo-picker-count');
-    const hintEl = overlay.querySelector('#memo-picker-hint');
-
-    // Render grouped by paragraph
-    const paraMap = new Map();
-    for (const s of sentences) {
-      if (!paraMap.has(s.pIdx)) paraMap.set(s.pIdx, []);
-      paraMap.get(s.pIdx).push(s);
-    }
-
-    const chipEls = new Map();
-    for (const [, pSentences] of paraMap) {
-      const pWrap = doc.createElement('div');
-      pWrap.className = 'memo-picker-para';
-      for (const s of pSentences) {
-        const chip = doc.createElement('span');
-        chip.className = 'memo-sent-chip';
-        chip.dataset.idx = String(s.index);
-        chip.textContent = s.text;
-        chip.addEventListener('click', () => handleSentenceTap(s.index));
-        pWrap.appendChild(chip);
-        chipEls.set(s.index, chip);
-      }
-      bodyEl.appendChild(pWrap);
-    }
-
-    function syncVisuals() {
-      let charCount = 0;
-      for (const s of sentences) {
-        const chip = chipEls.get(s.index);
-        if (!chip) continue;
-        const isSel = selectedIndices.has(s.index);
-        const isAnchor = anchorStart === s.index;
-        chip.classList.toggle('is-selected', isSel);
-        chip.classList.toggle('is-anchor', isAnchor);
-        if (isSel) charCount += s.text.length;
-      }
-      countEl.textContent = `已选 ${selectedIndices.size} 句 · ${charCount} 字`;
-      if (anchorStart !== null && selectedIndices.size === 1) {
-        hintEl.textContent = '再点另一句即可连选中间全部，或直接点右下角出图';
-      } else if (selectedIndices.size > 1) {
-        hintEl.textContent = '可继续点选增删单句，进面板后也能微调首尾字词';
-      } else {
-        hintEl.textContent = '点第 1 句设开头，点第 2 句自动连选中间';
-      }
-    }
-
-    function handleSentenceTap(idx) {
-      if (anchorStart === null) {
-        if (selectedIndices.has(idx)) {
-          selectedIndices.delete(idx);
-        } else {
-          selectedIndices.add(idx);
-          anchorStart = idx;
-        }
-      } else if (anchorStart === idx) {
-        selectedIndices.delete(idx);
-        anchorStart = null;
-      } else {
-        const lo = Math.min(anchorStart, idx);
-        const hi = Math.max(anchorStart, idx);
-        for (let i = lo; i <= hi; i++) selectedIndices.add(i);
-        anchorStart = null;
-      }
-      syncVisuals();
-    }
-
-    function collectSelectedText() {
-      const sorted = Array.from(selectedIndices).sort((a, b) => a - b);
-      if (!sorted.length) return '';
-      const out = [];
-      let prevP = -1;
-      for (const idx of sorted) {
-        const s = sentences[idx];
-        if (!s) continue;
-        if (prevP !== -1 && s.pIdx !== prevP) {
-          out.push('\n');
-        }
-        out.push(s.text);
-        prevP = s.pIdx;
-      }
-      return out.join('').trim();
-    }
-
-    overlay.querySelector('#memo-picker-close').onclick = closeSentencePicker;
-    overlay.addEventListener('click', (e) => {
-      if (e.target === overlay) closeSentencePicker();
-    });
-    overlay.querySelector('#memo-picker-all').onclick = () => {
-      sentences.forEach((s) => selectedIndices.add(s.index));
-      anchorStart = null;
-      syncVisuals();
-    };
-    overlay.querySelector('#memo-picker-clear').onclick = () => {
-      selectedIndices.clear();
-      anchorStart = null;
-      syncVisuals();
-    };
-    overlay.querySelector('#memo-picker-add').onclick = () => {
-      const txt = collectSelectedText();
-      if (!txt) {
-        toast('请先点击选择至少一句话', 'warning');
-        return;
-      }
-      Memo.store.addEntry(txt, { sourceChar, mesId });
-      toast('已收入书摘草稿箱', 'success');
-      closeSentencePicker();
-    };
-    overlay.querySelector('#memo-picker-go').onclick = () => {
-      const txt = collectSelectedText();
-      if (!txt) {
-        toast('请先点击选择至少一句话', 'warning');
-        return;
-      }
-      Memo.store.addEntry(txt, { sourceChar, mesId });
-      closeSentencePicker();
-      Memo.editor.open();
-    };
-
-    doc.body.appendChild(overlay);
-    // Sync reflow for reliable mobile WebView transition (no cross-iframe rAF)
-    void overlay.offsetWidth;
-    overlay.classList.add('is-open');
-    pickerOverlay = overlay;
-    syncVisuals();
-  }
-
-  /* =========================================================
-   * 4. Init listeners & seamless `read` plugin bridge
-   * ========================================================= */
   function initPicker() {
+    // Crucial: When cone97218-alt/read enters excerpt mode (body.twt-excerpt-active),
+    // automatically restore direct text selection right on the current reading page!
+    const unlockStyle = doc.createElement('style');
+    unlockStyle.id = 'memo-read-unlock-style';
+    unlockStyle.textContent = `
+      body.twt-excerpt-active #chat,
+      body.twt-excerpt-active #chat .mes_text,
+      body.twt-excerpt-active #chat .mes_text * {
+        -webkit-user-select: text !important;
+        user-select: text !important;
+        -webkit-touch-callout: default !important;
+      }
+    `;
+    doc.head.appendChild(unlockStyle);
+    onCleanup(() => unlockStyle.remove());
+
     listen(doc, 'pointerdown', (e) => {
       if (e.pointerType) isTouchPointer = e.pointerType !== 'mouse';
-      if (bubbleHost && e.composedPath().includes(bubbleHost)) return;
-      if (lastAddedEntryId) hideBubble();
     }, { capture: true, passive: true });
 
     listen(doc, 'selectionchange', queueCheckSelection);
@@ -2890,64 +2526,32 @@
       listen(host.visualViewport, 'scroll', queueCheckSelection);
     }
 
-    // Bridge with cone97218-alt/read's existing rect-selector hook so it works out of the box!
-    const prevRectHook = host.twtOpenRectSelector;
-    host.twtOpenRectSelector = () => openSentencePicker();
-    onCleanup(() => {
-      if (host.twtOpenRectSelector && prevRectHook) {
-        host.twtOpenRectSelector = prevRectHook;
-      } else if (host.twtOpenRectSelector) {
-        delete host.twtOpenRectSelector;
-      }
-    });
-
-    // Watch `body.twt-excerpt-active`: if read's excerpt bar appears, inject a direct "Memo 点句连选" button into it
-    const obs = new host.MutationObserver(() => {
-      const bar = doc.getElementById('twt-excerpt-float-bar');
-      if (bar && !bar.querySelector('#memo-read-bar-btn')) {
-        const btn = doc.createElement('button');
-        btn.id = 'memo-read-bar-btn';
-        btn.type = 'button';
-        btn.className = 'twt-excerpt-nav-btn';
-        btn.textContent = '点句书摘';
-        btn.style.cssText = 'padding:3px 9px;font-size:12px;margin:0 6px;border-radius:6px;background:rgba(245,211,147,0.22);color:#f5d393;border:1px solid rgba(245,211,147,0.45);cursor:pointer;';
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          openSentencePicker();
-        });
-        bar.insertBefore(btn, bar.querySelector('.twt-excerpt-close-btn') || null);
-      }
-    });
-    if (doc.body) {
-      obs.observe(doc.body, { childList: true, attributes: true, attributeFilter: ['class'] });
-    }
+    Memo.store.subscribe(syncBasketPill);
+    syncBasketPill();
 
     onCleanup(() => {
       clearTimeout(selectionTimer);
-      clearTimeout(undoTimer);
-      obs.disconnect();
       hideBubble();
+      clearStartAnchor();
       if (bubbleHost) bubbleHost.remove();
-      closeSentencePicker();
+      if (anchorBanner) anchorBanner.remove();
+      if (basketPill) basketPill.remove();
     });
   }
 
   Memo.picker = {
     init: initPicker,
-    openSentencePicker,
-    closeSentencePicker,
-    isSentencePickerOpen,
     hideBubble,
-    isReadPluginActive
+    syncBasketPill,
+    clearStartAnchor
   };
 
   }
 
   /* ===== src/ui/editor-css.js ===== */
   {
-  // Mobile-first, SmartTheme-adaptive Studio UI & Sentence Picker CSS
+  // WeRead / book-excerpt inspired minimalist dark frosted modal & slide-up bottom drawers
   const EDITOR_UI_CSS = `
-/* ===== Fullscreen Studio Modal ===== */
 #memo-studio-overlay {
   position: fixed !important;
   inset: 0 !important;
@@ -2956,16 +2560,18 @@
   z-index: 2147483640 !important;
   display: flex;
   flex-direction: column;
-  background: #17191e;
-  background: rgb(from var(--SmartThemeChatTintColor, #17191e) r g b / 0.97);
-  color: var(--SmartThemeBodyColor, #eceae4);
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+  align-items: center;
+  justify-content: center;
+  background: rgba(10, 10, 14, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: #f2f0ec;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
   opacity: 0;
-  transition: opacity 0.16s ease;
-  box-sizing: border-box;
+  transition: opacity 0.18s ease;
   overflow: hidden;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding: max(16px, env(safe-area-inset-top)) 14px max(16px, env(safe-area-inset-bottom)) 14px;
+  box-sizing: border-box;
 }
 
 #memo-studio-overlay.is-open {
@@ -2976,131 +2582,21 @@
   box-sizing: border-box;
 }
 
-/* Top bar - strict single-row no-wrap */
-.memo-studio-top {
-  flex: 0 0 auto;
-  height: 50px;
-  padding: 0 12px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: nowrap;
-  border-bottom: 1px solid rgba(128, 128, 128, 0.22);
-  background: rgba(0, 0, 0, 0.14);
-}
-
-.memo-studio-brand {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-.memo-studio-brand-title {
-  font-size: 15px;
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.memo-badge-pill {
-  flex: 0 0 auto;
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(212, 169, 106, 0.18);
-  color: #e4ba7a;
-  border: 1px solid rgba(212, 169, 106, 0.32);
-  white-space: nowrap;
-}
-
-.memo-studio-top-actions {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap;
-}
-
-.memo-icon-btn,
-.memo-btn-ghost,
-.memo-btn-secondary,
-.memo-btn-primary {
-  appearance: none;
-  border: 0;
-  border-radius: 8px;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  white-space: nowrap;
-  transition: opacity 0.15s, background 0.15s, transform 0.1s;
-}
-
-.memo-icon-btn {
-  width: 34px;
-  height: 34px;
-  background: rgba(128, 128, 128, 0.14);
-  color: inherit;
-}
-
-.memo-btn-ghost {
-  padding: 6px 10px;
-  background: transparent;
-  color: inherit;
-  opacity: 0.82;
-}
-
-.memo-btn-secondary {
-  padding: 7px 12px;
-  background: rgba(128, 128, 128, 0.2);
-  color: inherit;
-}
-
-.memo-btn-primary {
-  padding: 7px 14px;
-  background: #c89152;
-  color: #16120e;
-  font-weight: 600;
-}
-
-.memo-btn-primary:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-/* Main workspace: Mobile vertical split, Desktop horizontal split */
-.memo-studio-main {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
+/* Center floating card stage */
 .memo-stage {
-  flex: 1 1 52%;
+  flex: 1 1 auto;
+  width: 100%;
   min-height: 0;
-  overflow: auto;
-  padding: 18px 14px;
+  overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 18px;
-  background:
-    radial-gradient(circle at 50% 0%, rgba(200, 145, 82, 0.08), transparent 60%),
-    rgba(0, 0, 0, 0.18);
+  padding: 12px 0 18px;
   -webkit-overflow-scrolling: touch;
 }
 
-.memo-stage-scale-wrap {
+.memo-stage-cards {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3109,436 +2605,299 @@
 }
 
 .memo-card-shell {
-  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.32);
-  border-radius: 6px;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.48);
+  border-radius: 10px;
 }
 
-/* Inline secondary mark bar (appears when user selects text inside preview card) */
+/* Inline secondary mark bar */
 .memo-mark-bar {
   position: sticky;
   bottom: 8px;
-  z-index: 10;
+  z-index: 12;
   display: none;
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
   border-radius: 999px;
-  background: rgba(24, 26, 31, 0.94);
+  background: rgba(24, 24, 28, 0.94);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
 }
-
-.memo-mark-bar.is-visible {
-  display: inline-flex;
-}
-
+.memo-mark-bar.is-visible { display: inline-flex; }
 .memo-mark-bar button {
-  appearance: none;
-  border: 0;
-  background: rgba(255, 255, 255, 0.1);
-  color: #f3f1eb;
-  font-size: 12px;
-  padding: 4px 9px;
-  border-radius: 999px;
-  cursor: pointer;
+  appearance: none; border: 0; background: rgba(255,255,255,0.12); color: #fff;
+  font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
 }
 
-/* Control drawer */
-.memo-panel {
-  flex: 0 0 46%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid rgba(128, 128, 128, 0.24);
-  background: rgba(0, 0, 0, 0.12);
-}
-
-.memo-tabs {
+/* Clean bottom action pill bar */
+.memo-action-bar {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 6px 8px;
-  border-bottom: 1px solid rgba(128, 128, 128, 0.18);
-  overflow-x: auto;
-  scrollbar-width: none;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  z-index: 10;
 }
 
-.memo-tabs::-webkit-scrollbar { display: none; }
-
-.memo-tab-btn {
-  flex: 1 0 auto;
+.memo-pill-btn {
   appearance: none;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  opacity: 0.65;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.12);
+  color: #f5f3ee;
+  padding: 9px 16px;
   font-size: 13px;
   font-weight: 500;
-  padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: 999px;
   cursor: pointer;
+  letter-spacing: 0.04em;
   white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
 }
 
-.memo-tab-btn.is-active {
-  opacity: 1;
-  background: rgba(200, 145, 82, 0.2);
-  color: #ecc488;
+.memo-pill-btn:hover { background: rgba(255, 255, 255, 0.22); }
+.memo-pill-btn:active { transform: scale(0.96); }
+.memo-pill-btn.is-active {
+  background: #e6c286;
+  color: #181510;
+  border-color: #e6c286;
+}
+.memo-pill-btn.is-primary {
+  background: #e6c286;
+  color: #181510;
+  border-color: #e6c286;
+  font-weight: 600;
+  padding: 9px 20px;
+}
+.memo-pill-btn.is-primary:hover { filter: brightness(1.06); }
+
+/* Slide-up WeRead Bottom Drawer */
+.memo-drawer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  max-height: 76dvh;
+  display: none;
+  flex-direction: column;
+  background: rgba(26, 26, 30, 0.97);
+  color: #f0eee9;
+  border-top-left-radius: 18px;
+  border-top-right-radius: 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.55);
+  transform: translateY(100%);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  padding: 10px 18px max(16px, env(safe-area-inset-bottom));
 }
 
-.memo-tab-body {
+.memo-drawer.is-shown { display: flex; }
+.memo-drawer.is-in { transform: translateY(0); }
+
+.memo-drawer-handle {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  margin: 0 auto 14px;
+  flex: 0 0 auto;
+}
+
+.memo-drawer-scroll {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 14px 20px;
   -webkit-overflow-scrolling: touch;
 }
 
-.memo-section-title {
-  font-size: 12px;
-  font-weight: 600;
-  opacity: 0.72;
-  margin: 12px 0 8px;
-  letter-spacing: 0.04em;
+.memo-drawer-sec {
+  margin-bottom: 16px;
 }
 
-.memo-section-title:first-child {
-  margin-top: 0;
+.memo-drawer-sec h4 {
+  margin: 0 0 9px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  color: rgba(255, 255, 255, 0.55);
+  text-transform: uppercase;
 }
 
-/* Template Grid */
-.memo-cat-row {
+/* Horizontal scrolling chip rows (Templates / Colors / Fonts) */
+.memo-hrow {
   display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
-}
-
-.memo-chip {
-  appearance: none;
-  border: 1px solid rgba(128, 128, 128, 0.26);
-  background: rgba(128, 128, 128, 0.08);
-  color: inherit;
-  font-size: 12px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  cursor: pointer;
-}
-
-.memo-chip.is-active {
-  border-color: #c89152;
-  background: rgba(200, 145, 82, 0.22);
-  color: #f0ca8e;
-}
-
-.memo-tpl-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  flex-wrap: nowrap;
   gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
+.memo-hrow::-webkit-scrollbar { display: none; }
 
-.memo-tpl-item {
+.memo-dchip {
+  flex: 0 0 auto;
   appearance: none;
-  border: 1.5px solid rgba(128, 128, 128, 0.22);
+  padding: 9px 17px;
   border-radius: 10px;
-  padding: 8px 6px;
-  background: rgba(128, 128, 128, 0.08);
-  color: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f0eee9;
+  font-size: 13px;
   cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  text-align: center;
+  border: 1.5px solid transparent;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
 }
 
-.memo-tpl-item.is-active {
-  border-color: #c89152;
-  background: rgba(200, 145, 82, 0.16);
+.memo-dchip.is-active {
+  border-color: #e6c286;
+  background: rgba(230, 194, 134, 0.16);
+  color: #f2cf8d;
 }
 
-.memo-tpl-swatch {
-  width: 100%;
-  height: 36px;
-  border-radius: 6px;
-  display: flex;
+/* Color swatch circles */
+.memo-color-dot {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  border: 1px solid rgba(128, 128, 128, 0.22);
+  font-size: 11px;
+  font-weight: 600;
+  transition: transform 0.12s, border-color 0.15s;
 }
 
-.memo-tpl-swatch i {
-  display: block;
-  width: 14px;
-  height: 3px;
-  border-radius: 2px;
+.memo-color-dot.is-active {
+  border-color: #e6c286;
+  box-shadow: 0 0 0 2px rgba(230, 194, 134, 0.45);
+  transform: scale(1.08);
 }
 
-/* Form controls */
-.memo-field-row {
+/* Clean slider rows */
+.memo-slider-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 13px;
+}
+.memo-slider-lbl {
+  flex: 0 0 42px;
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 12px;
+}
+.memo-slider-row input[type="range"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: #e6c286;
+}
+.memo-slider-val {
+  flex: 0 0 46px;
+  text-align: right;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+/* Edit sheet sub-tabs & inputs */
+.memo-subtabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.memo-input,
+.memo-textarea {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f5f3ee;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-family: inherit;
+  outline: none;
+}
+.memo-input:focus, .memo-textarea:focus {
+  border-color: rgba(230, 194, 134, 0.6);
+}
+.memo-textarea {
+  min-height: 82px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.memo-form-row {
+  display: flex;
+  align-items: center;
   gap: 10px;
   margin-bottom: 10px;
   font-size: 13px;
 }
-
-.memo-field-row label {
-  flex: 0 0 auto;
-  opacity: 0.85;
-}
-
-.memo-input,
-.memo-select,
-.memo-textarea {
-  width: 100%;
-  background: rgba(128, 128, 128, 0.14);
-  color: inherit;
-  border: 1px solid rgba(128, 128, 128, 0.28);
-  border-radius: 8px;
-  padding: 7px 10px;
-  font-size: 13px;
-  font-family: inherit;
-}
-
-.memo-textarea {
-  min-height: 74px;
-  resize: vertical;
-  line-height: 1.55;
-}
-
-.memo-range-wrap {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.memo-range-wrap input[type="range"] {
-  flex: 1 1 auto;
-  accent-color: #c89152;
-}
-
-.memo-range-val {
-  min-width: 42px;
-  text-align: right;
+.memo-form-row label {
+  flex: 0 0 64px;
+  color: rgba(255, 255, 255, 0.68);
   font-size: 12px;
-  opacity: 0.78;
 }
 
-.memo-entry-card {
-  border: 1px solid rgba(128, 128, 128, 0.22);
-  border-radius: 10px;
-  padding: 9px;
+.memo-entry-box {
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 12px;
+  padding: 10px;
   margin-bottom: 10px;
-  background: rgba(128, 128, 128, 0.06);
 }
-
-.memo-entry-card-bar {
+.memo-entry-box-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
   margin-bottom: 6px;
   font-size: 12px;
-  opacity: 0.8;
-}
-
-.memo-entry-card-actions {
-  display: flex;
-  gap: 4px;
+  color: rgba(255, 255, 255, 0.65);
 }
 
 .memo-mini-btn {
   appearance: none;
-  border: 1px solid rgba(128, 128, 128, 0.26);
-  background: rgba(128, 128, 128, 0.12);
-  color: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f0eee9;
   font-size: 11px;
-  padding: 3px 7px;
-  border-radius: 6px;
+  padding: 4px 8px;
+  border-radius: 7px;
   cursor: pointer;
 }
 
-.memo-export-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.memo-export-list {
+.memo-drawer-done {
+  flex: 0 0 auto;
   margin-top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.memo-export-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(128, 128, 128, 0.12);
-  font-size: 12px;
-}
-
-/* Desktop side-by-side */
-@media (min-width: 860px) {
-  .memo-studio-main {
-    flex-direction: row;
-  }
-  .memo-stage {
-    flex: 1 1 auto;
-    padding: 28px 24px;
-  }
-  .memo-panel {
-    flex: 0 0 380px;
-    border-top: 0;
-    border-left: 1px solid rgba(128, 128, 128, 0.24);
-  }
-}
-
-/* ===== Tap-Sentence Picker Modal (Reading Mode) ===== */
-.memo-picker-overlay {
-  position: fixed !important;
-  inset: 0 !important;
-  width: 100vw !important;
-  height: 100dvh !important;
-  z-index: 2147483644 !important;
-  background: rgba(10, 12, 16, 0.72);
-  backdrop-filter: blur(6px);
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  opacity: 0;
-  transition: opacity 0.16s ease;
-  padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
-  box-sizing: border-box;
-}
-
-.memo-picker-overlay.is-open {
-  opacity: 1;
-}
-
-.memo-picker-sheet {
-  width: min(100vw, 680px);
-  max-height: 84dvh;
-  display: flex;
-  flex-direction: column;
-  border-radius: 16px 16px 0 0;
-  background: #1b1e24;
-  background: rgb(from var(--SmartThemeChatTintColor, #1b1e24) r g b / 0.98);
-  color: var(--SmartThemeBodyColor, #eceae4);
-  border: 1px solid rgba(128, 128, 128, 0.24);
-  overflow: hidden;
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  width: 100%;
+  padding: 11px;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  background: transparent;
+  color: #e6c286;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 @media (min-width: 720px) {
-  .memo-picker-overlay {
-    align-items: center;
-    padding: 20px;
+  .memo-drawer {
+    left: 50%;
+    right: auto;
+    width: min(560px, 92vw);
+    transform: translate(-50%, 100%);
   }
-  .memo-picker-sheet {
-    border-radius: 16px;
-    max-height: 80dvh;
+  .memo-drawer.is-in {
+    transform: translate(-50%, 0);
   }
-}
-
-.memo-picker-head {
-  flex: 0 0 auto;
-  padding: 12px 14px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  border-bottom: 1px solid rgba(128, 128, 128, 0.2);
-}
-
-.memo-picker-title-wrap {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.memo-picker-title {
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.memo-picker-hint {
-  font-size: 12px;
-  opacity: 0.72;
-}
-
-.memo-picker-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 14px 16px;
-  line-height: 1.9;
-  font-size: 15px;
-  -webkit-overflow-scrolling: touch;
-}
-
-.memo-picker-para {
-  margin-bottom: 14px;
-}
-
-.memo-sent-chip {
-  display: inline;
-  padding: 2px 4px;
-  margin: 0 1px;
-  border-radius: 5px;
-  cursor: pointer;
-  transition: background 0.12s, color 0.12s;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.memo-sent-chip:hover {
-  background: rgba(200, 145, 82, 0.14);
-}
-
-.memo-sent-chip.is-selected {
-  background: rgba(200, 145, 82, 0.32);
-  color: #fff6e5;
-  box-shadow: inset 0 -1.5px 0 rgba(200, 145, 82, 0.7);
-}
-
-.memo-sent-chip.is-anchor {
-  background: rgba(200, 145, 82, 0.52);
-  outline: 1.5px solid #e4ba7a;
-}
-
-.memo-picker-foot {
-  flex: 0 0 auto;
-  padding: 10px 14px;
-  border-top: 1px solid rgba(128, 128, 128, 0.2);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.memo-picker-foot-left,
-.memo-picker-foot-right {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.memo-picker-count {
-  font-size: 12px;
-  opacity: 0.76;
 }
 `;
 
@@ -3551,11 +2910,11 @@
   const { host, doc, onCleanup, toast, escapeHtml } = Memo.env;
 
   let overlayEl = null;
-  let activeTab = 'templates';
-  let activeCategory = 'all';
-  let exportedFiles = []; // [{ name, url, blob }]
+  let activeDrawer = ''; // '' | 'style' | 'typo' | 'edit' | 'save'
+  let activeEditSub = 'text'; // 'text' | 'meta' | 'mask'
+  let exportedFiles = [];
   let isExporting = false;
-  let pendingMarkRange = null; // { entryId, start, end }
+  let pendingMarkRange = null;
 
   function revokeExports() {
     while (exportedFiles.length) {
@@ -3570,84 +2929,72 @@
 
   function close() {
     revokeExports();
+    activeDrawer = '';
     if (overlayEl) {
       overlayEl.remove();
       overlayEl = null;
     }
+    if (Memo.picker?.syncBasketPill) Memo.picker.syncBasketPill();
   }
 
-  function open(initialTab) {
-    if (initialTab) activeTab = initialTab;
+  function open() {
     Memo.store.syncMetaFromCurrentChat(false);
     if (isOpen()) {
-      renderAll();
+      renderPreview();
       return;
     }
 
     const s = Memo.store.getSettings();
     Memo.fonts.ensureFontLoaded(s.fontBody);
-    if (s.fontTitle && s.fontTitle !== 'inherit') Memo.fonts.ensureFontLoaded(s.fontTitle);
-    if (s.fontLatin && s.fontLatin !== 'none') Memo.fonts.ensureFontLoaded(s.fontLatin);
 
     overlayEl = doc.createElement('div');
     overlayEl.id = 'memo-studio-overlay';
     overlayEl.innerHTML = `
-      <header class="memo-studio-top">
-        <div class="memo-studio-brand">
-          <span class="memo-studio-brand-title">Memo 书摘</span>
-          <span class="memo-badge-pill" id="memo-top-count">0 段</span>
+      <div class="memo-stage" id="memo-stage">
+        <div class="memo-stage-cards" id="memo-stage-cards"></div>
+        <div class="memo-mark-bar" id="memo-mark-bar">
+          <button type="button" data-mk="highlight">荧光笔</button>
+          <button type="button" data-mk="underline">下划线</button>
+          <button type="button" data-mk="circle">圈画</button>
+          <button type="button" data-mk="accent">强调色</button>
         </div>
-        <div class="memo-studio-top-actions">
-          <button type="button" class="memo-btn-secondary" id="memo-top-pick">点句选字</button>
-          <button type="button" class="memo-btn-primary" id="memo-top-export">保存图片</button>
-          <button type="button" class="memo-icon-btn" id="memo-top-close" aria-label="关闭">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
-          </button>
-        </div>
-      </header>
-      <div class="memo-studio-main">
-        <section class="memo-stage" id="memo-stage">
-          <div class="memo-stage-scale-wrap" id="memo-stage-cards"></div>
-          <div class="memo-mark-bar" id="memo-mark-bar">
-            <button type="button" data-mk="highlight">荧光笔</button>
-            <button type="button" data-mk="underline">下划线</button>
-            <button type="button" data-mk="circle">圈画</button>
-            <button type="button" data-mk="accent">强调色</button>
-          </div>
-        </section>
-        <aside class="memo-panel">
-          <nav class="memo-tabs" id="memo-tabs">
-            <button type="button" class="memo-tab-btn" data-tab="templates">模板</button>
-            <button type="button" class="memo-tab-btn" data-tab="entries">摘录</button>
-            <button type="button" class="memo-tab-btn" data-tab="typo">排版</button>
-            <button type="button" class="memo-tab-btn" data-tab="meta">出处</button>
-            <button type="button" class="memo-tab-btn" data-tab="mask">隐私</button>
-            <button type="button" class="memo-tab-btn" data-tab="export">导出</button>
-          </nav>
-          <div class="memo-tab-body" id="memo-tab-body"></div>
-        </aside>
+      </div>
+
+      <div class="memo-action-bar" id="memo-action-bar">
+        <button type="button" class="memo-pill-btn" data-dr="style">样式</button>
+        <button type="button" class="memo-pill-btn" data-dr="typo">排版</button>
+        <button type="button" class="memo-pill-btn" data-dr="edit">编辑</button>
+        <button type="button" class="memo-pill-btn is-primary" id="memo-btn-save">保存图片</button>
+        <button type="button" class="memo-pill-btn" id="memo-btn-close">关闭</button>
+      </div>
+
+      <div class="memo-drawer" id="memo-drawer">
+        <div class="memo-drawer-handle"></div>
+        <div class="memo-drawer-scroll" id="memo-drawer-scroll"></div>
+        <button type="button" class="memo-drawer-done" id="memo-drawer-done">完成</button>
       </div>
     `;
 
-    overlayEl.querySelector('#memo-top-close').onclick = close;
-    overlayEl.querySelector('#memo-top-pick').onclick = () => {
-      close();
-      Memo.picker.openSentencePicker();
-    };
-    overlayEl.querySelector('#memo-top-export').onclick = () => {
-      activeTab = 'export';
-      renderTab();
-      runExport('download');
-    };
-
-    overlayEl.querySelectorAll('.memo-tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeTab = btn.dataset.tab;
-        renderTab();
-      });
+    // Backdrop click: close drawer first, or close modal
+    overlayEl.querySelector('#memo-stage').addEventListener('click', (e) => {
+      if (e.target.closest('.memo-card-shell') || e.target.closest('.memo-mark-bar')) return;
+      if (activeDrawer) closeDrawer();
+      else close();
     });
 
-    // Secondary inline marking inside preview stage
+    overlayEl.querySelector('#memo-btn-close').onclick = close;
+    overlayEl.querySelector('#memo-drawer-done').onclick = closeDrawer;
+    overlayEl.querySelector('#memo-btn-save').onclick = () => openDrawer('save');
+
+    overlayEl.querySelectorAll('[data-dr]').forEach((btn) => {
+      btn.onclick = () => {
+        const target = btn.dataset.dr;
+        if (activeDrawer === target) closeDrawer();
+        else openDrawer(target);
+      };
+    });
+
+    // Inline secondary marking inside preview
     const stageEl = overlayEl.querySelector('#memo-stage');
     const markBar = overlayEl.querySelector('#memo-mark-bar');
     stageEl.addEventListener('mouseup', () => detectPreviewMarkSelection(markBar));
@@ -3668,11 +3015,35 @@
     });
 
     doc.body.appendChild(overlayEl);
-    // Sync reflow (avoid cross-iframe rAF throttle on mobile WebView)
     void overlayEl.offsetWidth;
     overlayEl.classList.add('is-open');
+    if (Memo.picker?.syncBasketPill) Memo.picker.syncBasketPill();
 
-    renderAll();
+    renderPreview();
+  }
+
+  function openDrawer(name) {
+    if (!isOpen()) return;
+    activeDrawer = name;
+    overlayEl.querySelectorAll('[data-dr]').forEach((b) => {
+      b.classList.toggle('is-active', b.dataset.dr === name);
+    });
+    const drawer = overlayEl.querySelector('#memo-drawer');
+    renderDrawerContent();
+    drawer.classList.add('is-shown');
+    void drawer.offsetWidth;
+    drawer.classList.add('is-in');
+  }
+
+  function closeDrawer() {
+    if (!isOpen()) return;
+    activeDrawer = '';
+    overlayEl.querySelectorAll('[data-dr]').forEach((b) => b.classList.remove('is-active'));
+    const drawer = overlayEl.querySelector('#memo-drawer');
+    drawer.classList.remove('is-in');
+    setTimeout(() => {
+      if (!activeDrawer && drawer) drawer.classList.remove('is-shown');
+    }, 220);
   }
 
   function detectPreviewMarkSelection(markBar) {
@@ -3688,13 +3059,11 @@
     const node = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
     const entryEl = node?.closest?.('.memo-entry[data-entry-id]');
     if (!entryEl) return;
-
     const entryId = entryEl.dataset.entryId;
     const ent = Memo.store.getDraft().entries.find((e) => e.id === entryId);
     if (!ent) return;
     const idx = ent.text.indexOf(text);
     if (idx < 0) return;
-
     pendingMarkRange = { entryId, start: idx, end: idx + text.length };
     markBar.classList.add('is-visible');
   }
@@ -3705,526 +3074,369 @@
     const d = Memo.store.getDraft();
     const wrap = overlayEl.querySelector('#memo-stage-cards');
     const stage = overlayEl.querySelector('#memo-stage');
-    const countBadge = overlayEl.querySelector('#memo-top-count');
-    if (countBadge) countBadge.textContent = `${d.entries.length} 段`;
 
     const cardsHtml = Memo.renderer.renderCardsHtml(s, d);
     wrap.innerHTML = cardsHtml.map((html) => `<div class="memo-card-shell">${html}</div>`).join('');
 
-    // Auto-scale preview card if narrower mobile viewport than card width
     const firstCard = wrap.querySelector('.memo-card');
     if (firstCard && stage) {
-      const availW = Math.max(240, stage.clientWidth - 28);
-      const cardW = firstCard.offsetWidth || s.cardWidth || 420;
+      const availW = Math.max(260, stage.clientWidth - 20);
+      const cardW = firstCard.offsetWidth || s.cardWidth || 380;
       const scale = cardW > availW ? availW / cardW : 1;
       wrap.style.transform = scale < 0.99 ? `scale(${scale.toFixed(3)})` : '';
     }
   }
 
-  function renderAll() {
-    renderPreview();
-    renderTab();
+  function renderDrawerContent() {
+    if (!isOpen() || !activeDrawer) return;
+    const box = overlayEl.querySelector('#memo-drawer-scroll');
+    if (activeDrawer === 'style') renderStyleDrawer(box);
+    else if (activeDrawer === 'typo') renderTypoDrawer(box);
+    else if (activeDrawer === 'edit') renderEditDrawer(box);
+    else if (activeDrawer === 'save') renderSaveDrawer(box);
   }
 
-  function renderTab() {
-    if (!isOpen()) return;
-    overlayEl.querySelectorAll('.memo-tab-btn').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.tab === activeTab);
-    });
-    const body = overlayEl.querySelector('#memo-tab-body');
-    if (!body) return;
-
-    if (activeTab === 'templates') renderTemplatesTab(body);
-    else if (activeTab === 'entries') renderEntriesTab(body);
-    else if (activeTab === 'typo') renderTypoTab(body);
-    else if (activeTab === 'meta') renderMetaTab(body);
-    else if (activeTab === 'mask') renderMaskTab(body);
-    else if (activeTab === 'export') renderExportTab(body);
-  }
-
-  /* ----- Tab 1: Templates & Paper Textures ----- */
-  function renderTemplatesTab(container) {
-    const s = Memo.store.getSettings();
-    const cats = [{ id: 'all', label: '全部' }, ...Memo.templates.TEMPLATE_CATEGORIES];
-    const tpls = Memo.templates.BUILTIN_TEMPLATES.filter(
-      (t) => activeCategory === 'all' || t.category === activeCategory
-    );
-
-    container.innerHTML = `
-      <div class="memo-cat-row" id="memo-cat-row">
-        ${cats.map((c) => `<button type="button" class="memo-chip${c.id === activeCategory ? ' is-active' : ''}" data-cat="${c.id}">${escapeHtml(c.label)}</button>`).join('')}
-      </div>
-      <div class="memo-tpl-grid" id="memo-tpl-grid">
-        ${tpls.map((t) => `
-          <button type="button" class="memo-tpl-item${t.id === s.templateId ? ' is-active' : ''}" data-tpl="${t.id}">
-            <div class="memo-tpl-swatch" style="background:${t.previewColors[0]}">
-              <i style="background:${t.previewColors[1]}"></i>
-              <i style="background:${t.previewColors[2]}"></i>
-            </div>
-            <span>${escapeHtml(t.name)}</span>
-          </button>
-        `).join('')}
-      </div>
-
-      <div class="memo-section-title">纸张纹理</div>
-      <div class="memo-cat-row" id="memo-paper-row">
-        ${Memo.papers.PAPER_PRESETS.map((p) => `<button type="button" class="memo-chip${p.id === s.paperTexture ? ' is-active' : ''}" data-paper="${p.id}">${escapeHtml(p.name)}</button>`).join('')}
-      </div>
-
-      <div class="memo-field-row">
-        <label>纸纹浓度</label>
-        <div class="memo-range-wrap">
-          <input type="range" id="memo-paper-strength" min="0" max="100" value="${s.paperStrength}" />
-          <span class="memo-range-val" id="memo-paper-strength-v">${s.paperStrength}%</span>
-        </div>
-      </div>
-
-      <div class="memo-field-row">
-        <label>自定义纸色</label>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <input type="color" id="memo-paper-color" value="${s.paperCustomColor}" />
-          <button type="button" class="memo-mini-btn" id="memo-paper-color-reset">${s.paperTint === 'custom' ? '恢复模板色' : '跟随模板'}</button>
-        </div>
-      </div>
-    `;
-
-    container.querySelectorAll('[data-cat]').forEach((btn) => {
-      btn.onclick = () => {
-        activeCategory = btn.dataset.cat;
-        renderTemplatesTab(container);
-      };
-    });
-    container.querySelectorAll('[data-tpl]').forEach((btn) => {
-      btn.onclick = () => {
-        const tpl = Memo.templates.getTemplateById(btn.dataset.tpl);
-        const patch = { templateId: tpl.id };
-        if (tpl.defaultOrientation) patch.orientation = tpl.defaultOrientation;
-        else if (s.orientation === 'vertical' && tpl.id !== 'poem-vertical') patch.orientation = 'horizontal';
-        Memo.store.updateSettings(patch);
-        renderTemplatesTab(container);
-      };
-    });
-    container.querySelectorAll('[data-paper]').forEach((btn) => {
-      btn.onclick = () => {
-        Memo.store.updateSettings({ paperTexture: btn.dataset.paper });
-        renderTemplatesTab(container);
-      };
-    });
-    const strInput = container.querySelector('#memo-paper-strength');
-    strInput.oninput = () => {
-      const v = Number(strInput.value);
-      container.querySelector('#memo-paper-strength-v').textContent = v + '%';
-      Memo.store.updateSettings({ paperStrength: v });
-    };
-    const colorInput = container.querySelector('#memo-paper-color');
-    colorInput.oninput = () => {
-      Memo.store.updateSettings({ paperTint: 'custom', paperCustomColor: colorInput.value });
-    };
-    container.querySelector('#memo-paper-color-reset').onclick = () => {
-      Memo.store.updateSettings({ paperTint: 'auto' });
-      renderTemplatesTab(container);
-    };
-  }
-
-  /* ----- Tab 2: Draft Basket / Entries ----- */
-  function renderEntriesTab(container) {
-    const d = Memo.store.getDraft();
-    container.innerHTML = `
-      <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
-        <button type="button" class="memo-btn-secondary" id="memo-add-manual">+ 手动添加一段</button>
-        <button type="button" class="memo-btn-secondary" id="memo-add-from-page">从当前页点句</button>
-        ${d.entries.length ? '<button type="button" class="memo-btn-ghost" id="memo-clear-entries" style="color:#e0867e;margin-left:auto;">清空全部</button>' : ''}
-      </div>
-      <div id="memo-entries-list">
-        ${d.entries.length === 0
-          ? '<div style="opacity:0.6;font-size:13px;padding:12px 0;">草稿箱为空。点上方「从当前页点句」或在聊天中划词摘录。</div>'
-          : d.entries.map((e, i) => `
-            <div class="memo-entry-card" data-eid="${e.id}">
-              <div class="memo-entry-card-bar">
-                <span>第 ${i + 1} 段${e.sourceChar ? ' · ' + escapeHtml(e.sourceChar) : ''}</span>
-                <div class="memo-entry-card-actions">
-                  ${i > 0 ? `<button type="button" class="memo-mini-btn" data-act="join">${e.join === 'divider' ? '✦ 分隔' : '直接衔接'}</button>` : ''}
-                  ${i > 0 ? '<button type="button" class="memo-mini-btn" data-act="up">↑</button>' : ''}
-                  ${i < d.entries.length - 1 ? '<button type="button" class="memo-mini-btn" data-act="down">↓</button>' : ''}
-                  <button type="button" class="memo-mini-btn" data-act="del" style="color:#e0867e;">删</button>
-                </div>
-              </div>
-              <textarea class="memo-textarea" data-act="edit">${escapeHtml(e.text)}</textarea>
-              ${(e.marks && e.marks.length) ? `
-                <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;">
-                  ${e.marks.map((m) => `<button type="button" class="memo-mini-btn" data-del-mark="${m.id}">× 标注「${escapeHtml(e.text.slice(m.start, m.end).slice(0, 8))}」</button>`).join('')}
-                </div>
-              ` : ''}
-            </div>
-          `).join('')}
-      </div>
-    `;
-
-    container.querySelector('#memo-add-manual').onclick = () => {
-      Memo.store.addEntry('在这里输入你想记录的一段文字……');
-      renderEntriesTab(container);
-    };
-    container.querySelector('#memo-add-from-page').onclick = () => {
-      close();
-      Memo.picker.openSentencePicker();
-    };
-    const clr = container.querySelector('#memo-clear-entries');
-    if (clr) {
-      clr.onclick = () => {
-        Memo.store.clearEntries();
-        renderEntriesTab(container);
-      };
-    }
-
-    container.querySelectorAll('.memo-entry-card').forEach((card) => {
-      const id = card.dataset.eid;
-      const ta = card.querySelector('textarea[data-act="edit"]');
-      if (ta) {
-        ta.addEventListener('input', () => Memo.store.updateEntryText(id, ta.value));
-      }
-      card.querySelectorAll('[data-act]').forEach((btn) => {
-        if (btn.tagName === 'TEXTAREA') return;
-        btn.onclick = () => {
-          const act = btn.dataset.act;
-          if (act === 'del') Memo.store.removeEntry(id);
-          else if (act === 'up') Memo.store.moveEntry(id, -1);
-          else if (act === 'down') Memo.store.moveEntry(id, 1);
-          else if (act === 'join') Memo.store.toggleEntryJoin(id);
-          renderEntriesTab(container);
-        };
-      });
-      card.querySelectorAll('[data-del-mark]').forEach((btn) => {
-        btn.onclick = () => {
-          Memo.store.removeMarkFromEntry(id, btn.dataset.delMark);
-          renderEntriesTab(container);
-        };
-      });
-    });
-  }
-
-  /* ----- Tab 3: Typography & Fonts ----- */
-  function renderTypoTab(container) {
+  /* ===== Drawer 1: WeRead Style Drawer (Templates / 17 Colors / Fonts) ===== */
+  function renderStyleDrawer(box) {
     const s = Memo.store.getSettings();
     const fonts = Memo.fonts.getAllBodyFonts();
 
-    container.innerHTML = `
-      <div class="memo-field-row">
-        <label>正文字体</label>
-        <select class="memo-select" id="memo-font-body" style="max-width:210px;">
-          ${fonts.map((f) => `<option value="${f.id}"${f.id === s.fontBody ? ' selected' : ''}>${escapeHtml(f.name)}</option>`).join('')}
-        </select>
-      </div>
-      <div class="memo-field-row">
-        <label>西文字体</label>
-        <select class="memo-select" id="memo-font-latin" style="max-width:210px;">
-          ${Memo.fonts.LATIN_FONTS.map((f) => `<option value="${f.id}"${f.id === s.fontLatin ? ' selected' : ''}>${escapeHtml(f.name)}</option>`).join('')}
-        </select>
-      </div>
-
-      <div class="memo-field-row">
-        <label>字号</label>
-        <div class="memo-range-wrap">
-          <input type="range" id="memo-fs" min="12" max="30" step="1" value="${s.fontSize}" />
-          <span class="memo-range-val" id="memo-fs-v">${s.fontSize}px</span>
-        </div>
-      </div>
-      <div class="memo-field-row">
-        <label>行距</label>
-        <div class="memo-range-wrap">
-          <input type="range" id="memo-lh" min="1.3" max="2.6" step="0.05" value="${s.lineHeight}" />
-          <span class="memo-range-val" id="memo-lh-v">${s.lineHeight}</span>
-        </div>
-      </div>
-      <div class="memo-field-row">
-        <label>字距</label>
-        <div class="memo-range-wrap">
-          <input type="range" id="memo-ls" min="0" max="0.2" step="0.01" value="${s.letterSpacing}" />
-          <span class="memo-range-val" id="memo-ls-v">${s.letterSpacing}em</span>
-        </div>
-      </div>
-      <div class="memo-field-row">
-        <label>卡片宽度</label>
-        <div class="memo-range-wrap">
-          <input type="range" id="memo-cw" min="320" max="600" step="10" value="${s.cardWidth}" />
-          <span class="memo-range-val" id="memo-cw-v">${s.cardWidth}px</span>
+    box.innerHTML = `
+      <div class="memo-drawer-sec">
+        <h4>版式</h4>
+        <div class="memo-hrow">
+          ${Memo.templates.BUILTIN_TEMPLATES.map((t) =>
+            `<button type="button" class="memo-dchip${t.id === s.templateId ? ' is-active' : ''}" data-tpl="${t.id}">${escapeHtml(t.name)}</button>`
+          ).join('')}
         </div>
       </div>
 
-      <div class="memo-section-title">排向与分页</div>
-      <div class="memo-cat-row">
-        <button type="button" class="memo-chip${s.orientation === 'horizontal' ? ' is-active' : ''}" data-ori="horizontal">横排</button>
-        <button type="button" class="memo-chip${s.orientation === 'vertical' ? ' is-active' : ''}" data-ori="vertical">竖排</button>
-        <button type="button" class="memo-chip${s.pageMode === 'long' ? ' is-active' : ''}" data-pm="long">完整长图</button>
-        <button type="button" class="memo-chip${s.pageMode === 'paged' ? ' is-active' : ''}" data-pm="paged">自动分页</button>
+      <div class="memo-drawer-sec">
+        <h4>配色</h4>
+        <div class="memo-hrow" style="align-items:center;padding:4px 2px;">
+          <button type="button" class="memo-color-dot${s.colorId === 'custom' ? ' is-active' : ''}" id="memo-color-custom" style="background:conic-gradient(#e8b37b,#ebd0d2,#c8d6cd,#799ec7,#e8b37b);color:#111;" title="自定义">自</button>
+          ${Memo.store.COLOR_PRESETS.map((c) =>
+            `<button type="button" class="memo-color-dot${c.id === s.colorId ? ' is-active' : ''}" data-cid="${c.id}" style="background:${c.bg};color:${c.fg};" title="${escapeHtml(c.name)}">${escapeHtml(c.name.slice(0, 1))}</button>`
+          ).join('')}
+        </div>
+        ${s.colorId === 'custom' ? `
+          <div style="display:flex;gap:14px;align-items:center;margin-top:10px;font-size:12px;">
+            <label style="display:flex;align-items:center;gap:6px;">背景 <input type="color" id="memo-cbg" value="${s.customBg}" /></label>
+            <label style="display:flex;align-items:center;gap:6px;">文字 <input type="color" id="memo-cfg" value="${s.customFg}" /></label>
+          </div>
+        ` : ''}
       </div>
 
-      <div class="memo-section-title">正文细节</div>
-      <div class="memo-cat-row">
-        <button type="button" class="memo-chip${s.quoteHighlight ? ' is-active' : ''}" id="memo-tog-quote">引号变色</button>
-        <button type="button" class="memo-chip${s.keepItalic ? ' is-active' : ''}" id="memo-tog-italic">保留斜体</button>
-        <button type="button" class="memo-chip${s.keepStrike ? ' is-active' : ''}" id="memo-tog-strike">保留删除线</button>
-      </div>
-
-      <div class="memo-section-title">导入自定义字体</div>
-      <div style="display:flex;gap:6px;margin-bottom:8px;">
-        <input type="text" class="memo-input" id="memo-font-url" placeholder="粘贴 Google Fonts / @import / ttf 链接" />
-        <button type="button" class="memo-btn-secondary" id="memo-font-url-add">安装</button>
-      </div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <input type="file" id="memo-font-file" accept=".ttf,.otf,.woff,.woff2" style="display:none;" />
-        <button type="button" class="memo-btn-secondary" id="memo-font-file-btn">从本地选字体文件</button>
+      <div class="memo-drawer-sec">
+        <h4>字体</h4>
+        <div class="memo-hrow">
+          ${fonts.map((f) =>
+            `<button type="button" class="memo-dchip${f.id === s.fontBody ? ' is-active' : ''}" data-fid="${f.id}" style="font-family:${escapeHtml(f.stack)};">${escapeHtml(f.name)}</button>`
+          ).join('')}
+        </div>
       </div>
     `;
 
-    container.querySelector('#memo-font-body').onchange = async (e) => {
-      const id = e.target.value;
-      await Memo.fonts.ensureFontLoaded(id);
-      Memo.store.updateSettings({ fontBody: id });
+    box.querySelectorAll('[data-tpl]').forEach((b) => {
+      b.onclick = () => {
+        Memo.store.updateSettings({ templateId: b.dataset.tpl });
+        renderStyleDrawer(box);
+      };
+    });
+    box.querySelectorAll('[data-cid]').forEach((b) => {
+      b.onclick = () => {
+        Memo.store.updateSettings({ colorId: b.dataset.cid });
+        renderStyleDrawer(box);
+      };
+    });
+    box.querySelector('#memo-color-custom').onclick = () => {
+      Memo.store.updateSettings({ colorId: 'custom' });
+      renderStyleDrawer(box);
     };
-    container.querySelector('#memo-font-latin').onchange = async (e) => {
-      const id = e.target.value;
-      await Memo.fonts.ensureFontLoaded(id);
-      Memo.store.updateSettings({ fontLatin: id });
-    };
+    const cbg = box.querySelector('#memo-cbg');
+    if (cbg) cbg.oninput = () => Memo.store.updateSettings({ customBg: cbg.value });
+    const cfg = box.querySelector('#memo-cfg');
+    if (cfg) cfg.oninput = () => Memo.store.updateSettings({ customFg: cfg.value });
 
-    const bindRange = (id, key, suffix, parse = Number) => {
-      const el = container.querySelector('#' + id);
-      const valEl = container.querySelector('#' + id + '-v');
-      el.oninput = () => {
-        const v = parse(el.value);
-        valEl.textContent = v + suffix;
+    box.querySelectorAll('[data-fid]').forEach((b) => {
+      b.onclick = async () => {
+        const fid = b.dataset.fid;
+        await Memo.fonts.ensureFontLoaded(fid);
+        Memo.store.updateSettings({ fontBody: fid });
+        renderStyleDrawer(box);
+      };
+    });
+  }
+
+  /* ===== Drawer 2: Typography & Paper Texture ===== */
+  function renderTypoDrawer(box) {
+    const s = Memo.store.getSettings();
+    box.innerHTML = `
+      <div class="memo-drawer-sec">
+        <h4>字号 · 行距 · 字距 · 宽度</h4>
+        <div class="memo-slider-row">
+          <span class="memo-slider-lbl">字号</span>
+          <input type="range" id="t-fs" min="13" max="28" step="1" value="${s.fontSize}" />
+          <span class="memo-slider-val" id="t-fs-v">${s.fontSize}px</span>
+        </div>
+        <div class="memo-slider-row">
+          <span class="memo-slider-lbl">行距</span>
+          <input type="range" id="t-lh" min="1.4" max="2.6" step="0.05" value="${s.lineHeight}" />
+          <span class="memo-slider-val" id="t-lh-v">${s.lineHeight}</span>
+        </div>
+        <div class="memo-slider-row">
+          <span class="memo-slider-lbl">字距</span>
+          <input type="range" id="t-ls" min="0" max="0.2" step="0.01" value="${s.letterSpacing}" />
+          <span class="memo-slider-val" id="t-ls-v">${s.letterSpacing}em</span>
+        </div>
+        <div class="memo-slider-row">
+          <span class="memo-slider-lbl">宽度</span>
+          <input type="range" id="t-cw" min="320" max="540" step="10" value="${s.cardWidth}" />
+          <span class="memo-slider-val" id="t-cw-v">${s.cardWidth}px</span>
+        </div>
+      </div>
+
+      <div class="memo-drawer-sec">
+        <h4>纸纹质感</h4>
+        <div class="memo-hrow">
+          ${Memo.papers.PAPER_PRESETS.filter((p) => p.id !== 'auto').map((p) =>
+            `<button type="button" class="memo-dchip${p.id === s.paperTexture ? ' is-active' : ''}" data-paper="${p.id}">${escapeHtml(p.name)}</button>`
+          ).join('')}
+        </div>
+      </div>
+
+      <div class="memo-drawer-sec">
+        <h4>细节选项</h4>
+        <div class="memo-hrow">
+          <button type="button" class="memo-dchip${s.pageMode === 'long' ? ' is-active' : ''}" id="t-pm">${s.pageMode === 'long' ? '完整长图' : '自动分页'}</button>
+          <button type="button" class="memo-dchip${s.quoteHighlight ? ' is-active' : ''}" id="t-qh">引号变色</button>
+          <button type="button" class="memo-dchip${s.keepItalic ? ' is-active' : ''}" id="t-it">保留斜体</button>
+          <button type="button" class="memo-dchip${s.keepStrike ? ' is-active' : ''}" id="t-st">保留删除线</button>
+        </div>
+      </div>
+
+      <div class="memo-drawer-sec">
+        <h4>安装自定义字体</h4>
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+          <input class="memo-input" id="t-furl" placeholder="粘贴字体 CSS / @import / ttf 链接" />
+          <button type="button" class="memo-dchip" id="t-furl-go">安装</button>
+        </div>
+        <input type="file" id="t-ffile" accept=".ttf,.otf,.woff,.woff2" style="display:none;" />
+        <button type="button" class="memo-dchip" id="t-ffile-btn">从本地导入字体文件</button>
+      </div>
+    `;
+
+    const bindR = (id, key, suf, fn = Number) => {
+      const inp = box.querySelector('#' + id);
+      const val = box.querySelector('#' + id + '-v');
+      inp.oninput = () => {
+        const v = fn(inp.value);
+        val.textContent = v + suf;
         Memo.store.updateSettings({ [key]: v });
       };
     };
-    bindRange('memo-fs', 'fontSize', 'px', Number);
-    bindRange('memo-lh', 'lineHeight', '', parseFloat);
-    bindRange('memo-ls', 'letterSpacing', 'em', parseFloat);
-    bindRange('memo-cw', 'cardWidth', 'px', Number);
+    bindR('t-fs', 'fontSize', 'px', Number);
+    bindR('t-lh', 'lineHeight', '', parseFloat);
+    bindR('t-ls', 'letterSpacing', 'em', parseFloat);
+    bindR('t-cw', 'cardWidth', 'px', Number);
 
-    container.querySelectorAll('[data-ori]').forEach((b) => {
-      b.onclick = () => { Memo.store.updateSettings({ orientation: b.dataset.ori }); renderTypoTab(container); };
+    box.querySelectorAll('[data-paper]').forEach((b) => {
+      b.onclick = () => { Memo.store.updateSettings({ paperTexture: b.dataset.paper }); renderTypoDrawer(box); };
     });
-    container.querySelectorAll('[data-pm]').forEach((b) => {
-      b.onclick = () => { Memo.store.updateSettings({ pageMode: b.dataset.pm }); renderTypoTab(container); };
-    });
-    container.querySelector('#memo-tog-quote').onclick = () => {
-      Memo.store.updateSettings({ quoteHighlight: !s.quoteHighlight });
-      renderTypoTab(container);
-    };
-    container.querySelector('#memo-tog-italic').onclick = () => {
-      Memo.store.updateSettings({ keepItalic: !s.keepItalic });
-      renderTypoTab(container);
-    };
-    container.querySelector('#memo-tog-strike').onclick = () => {
-      Memo.store.updateSettings({ keepStrike: !s.keepStrike });
-      renderTypoTab(container);
-    };
+    box.querySelector('#t-pm').onclick = () => { Memo.store.updateSettings({ pageMode: s.pageMode === 'long' ? 'paged' : 'long' }); renderTypoDrawer(box); };
+    box.querySelector('#t-qh').onclick = () => { Memo.store.updateSettings({ quoteHighlight: !s.quoteHighlight }); renderTypoDrawer(box); };
+    box.querySelector('#t-it').onclick = () => { Memo.store.updateSettings({ keepItalic: !s.keepItalic }); renderTypoDrawer(box); };
+    box.querySelector('#t-st').onclick = () => { Memo.store.updateSettings({ keepStrike: !s.keepStrike }); renderTypoDrawer(box); };
 
-    container.querySelector('#memo-font-url-add').onclick = async () => {
-      const urlVal = container.querySelector('#memo-font-url').value;
+    box.querySelector('#t-furl-go').onclick = async () => {
       try {
-        const id = await Memo.fonts.addFontFromUrl(urlVal);
+        const id = await Memo.fonts.addFontFromUrl(box.querySelector('#t-furl').value);
         Memo.store.updateSettings({ fontBody: id });
-        toast('字体链接已安装', 'success');
-        renderTypoTab(container);
-      } catch (err) {
-        toast(err.message || '字体安装失败', 'error');
-      }
+        toast('字体已安装', 'success');
+      } catch (e) { toast(e.message, 'error'); }
     };
-    const fileInput = container.querySelector('#memo-font-file');
-    container.querySelector('#memo-font-file-btn').onclick = () => fileInput.click();
-    fileInput.onchange = async () => {
-      const file = fileInput.files?.[0];
-      if (!file) return;
+    const ff = box.querySelector('#t-ffile');
+    box.querySelector('#t-ffile-btn').onclick = () => ff.click();
+    ff.onchange = async () => {
+      if (!ff.files?.[0]) return;
       try {
-        const id = await Memo.fonts.addFontFromFile(file);
+        const id = await Memo.fonts.addFontFromFile(ff.files[0]);
         Memo.store.updateSettings({ fontBody: id });
-        toast('本地字体已安装：' + file.name, 'success');
-        renderTypoTab(container);
-      } catch (err) {
-        toast(err.message || '字体读取失败', 'error');
-      }
+        toast('本地字体已安装', 'success');
+      } catch (e) { toast(e.message, 'error'); }
     };
   }
 
-  /* ----- Tab 4: Metadata / Attribution ----- */
-  function renderMetaTab(container) {
+  /* ===== Drawer 3: Edit Text / Attribution / Privacy Masking ===== */
+  function renderEditDrawer(box) {
     const s = Memo.store.getSettings();
     const d = Memo.store.getDraft();
-    container.innerHTML = `
-      <div class="memo-field-row"><label>标题</label><input class="memo-input" id="m-title" value="${escapeHtml(d.title)}" placeholder="可选标题" /></div>
-      <div class="memo-field-row"><label>书名</label><input class="memo-input" id="m-book" value="${escapeHtml(d.bookName)}" placeholder="如：长夜行" /></div>
-      <div class="memo-field-row"><label>章名</label><input class="memo-input" id="m-chap" value="${escapeHtml(d.chapter)}" placeholder="如：第一章" /></div>
-      <div class="memo-field-row"><label>作者/角色</label><input class="memo-input" id="m-author" value="${escapeHtml(d.author)}" /></div>
-      <div class="memo-field-row"><label>日期</label><input class="memo-input" id="m-date" value="${escapeHtml(d.date)}" /></div>
 
-      <div class="memo-section-title">头像与水印</div>
-      <div class="memo-cat-row">
-        ${[['char', '角色头像'], ['user', '用户头像'], ['none', '不显示头像']].map(([k, lb]) =>
-          `<button type="button" class="memo-chip${s.avatarSource === k ? ' is-active' : ''}" data-av="${k}">${lb}</button>`
-        ).join('')}
-        <button type="button" class="memo-chip${s.showWatermark ? ' is-active' : ''}" id="m-wm-tog">显示水印</button>
-      </div>
-      ${s.showWatermark ? `<div class="memo-field-row"><label>水印文字</label><input class="memo-input" id="m-wm" value="${escapeHtml(s.watermarkText)}" /></div>` : ''}
-    `;
-
-    const bind = (id, key) => {
-      container.querySelector('#' + id).oninput = (e) => Memo.store.updateDraft({ [key]: e.target.value });
-    };
-    bind('m-title', 'title');
-    bind('m-book', 'bookName');
-    bind('m-chap', 'chapter');
-    bind('m-author', 'author');
-    bind('m-date', 'date');
-
-    container.querySelectorAll('[data-av]').forEach((b) => {
-      b.onclick = () => {
-        Memo.store.updateSettings({ avatarSource: b.dataset.av, showAvatar: b.dataset.av !== 'none' });
-        renderMetaTab(container);
-      };
-    });
-    container.querySelector('#m-wm-tog').onclick = () => {
-      Memo.store.updateSettings({ showWatermark: !s.showWatermark });
-      renderMetaTab(container);
-    };
-    const wmIn = container.querySelector('#m-wm');
-    if (wmIn) wmIn.oninput = (e) => Memo.store.updateSettings({ watermarkText: e.target.value });
-  }
-
-  /* ----- Tab 5: Privacy Masking ----- */
-  function renderMaskTab(container) {
-    const s = Memo.store.getSettings();
-    const d = Memo.store.getDraft();
-    container.innerHTML = `
-      <div class="memo-section-title">一键隐藏对象</div>
-      <div class="memo-cat-row">
-        <button type="button" class="memo-chip${s.maskChar ? ' is-active' : ''}" id="mk-char">打码角色名 (${escapeHtml(d.author || '无')})</button>
-        <button type="button" class="memo-chip${s.maskUser ? ' is-active' : ''}" id="mk-user">打码用户名 (${escapeHtml(d.userName || '无')})</button>
-      </div>
-
-      <div class="memo-section-title">打码样式</div>
-      <div class="memo-cat-row">
-        ${[['black', '圆角涂黑'], ['symbol', '██ 符号'], ['custom', '自定义词'], ['pixel', '像素小动物']].map(([k, lb]) =>
-          `<button type="button" class="memo-chip${s.maskStyle === k ? ' is-active' : ''}" data-ms="${k}">${lb}</button>`
-        ).join('')}
-      </div>
-
-      ${s.maskStyle === 'custom' ? `<div class="memo-field-row"><label>替换文字</label><input class="memo-input" id="mk-custom" value="${escapeHtml(s.maskCustomText)}" /></div>` : ''}
-      ${s.maskStyle === 'pixel' ? `
-        <div class="memo-cat-row">
-          ${Object.entries(Memo.typography.PIXEL_ICONS).map(([k, v]) =>
-            `<button type="button" class="memo-chip${s.maskPixelKind === k ? ' is-active' : ''}" data-px="${k}" style="display:inline-flex;align-items:center;gap:4px;">${v.svg}${v.label}</button>`
-          ).join('')}
+    let inner = '';
+    if (activeEditSub === 'text') {
+      inner = `
+        <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <button type="button" class="memo-mini-btn" id="e-add">+ 新增段落</button>
+          ${d.entries.length ? '<button type="button" class="memo-mini-btn" id="e-clr" style="color:#f0948c;margin-left:auto;">清空草稿</button>' : ''}
         </div>
-      ` : ''}
-
-      <div class="memo-section-title">额外打码词（逗号或换行分隔）</div>
-      <textarea class="memo-textarea" id="mk-extra" placeholder="输入想隐藏的敏感词、地名、昵称…">${escapeHtml(s.maskExtraWords)}</textarea>
-    `;
-
-    container.querySelector('#mk-char').onclick = () => { Memo.store.updateSettings({ maskChar: !s.maskChar }); renderMaskTab(container); };
-    container.querySelector('#mk-user').onclick = () => { Memo.store.updateSettings({ maskUser: !s.maskUser }); renderMaskTab(container); };
-    container.querySelectorAll('[data-ms]').forEach((b) => {
-      b.onclick = () => { Memo.store.updateSettings({ maskStyle: b.dataset.ms }); renderMaskTab(container); };
-    });
-    container.querySelectorAll('[data-px]').forEach((b) => {
-      b.onclick = () => { Memo.store.updateSettings({ maskPixelKind: b.dataset.px }); renderMaskTab(container); };
-    });
-    const cu = container.querySelector('#mk-custom');
-    if (cu) cu.oninput = (e) => Memo.store.updateSettings({ maskCustomText: e.target.value });
-    container.querySelector('#mk-extra').oninput = (e) => Memo.store.updateSettings({ maskExtraWords: e.target.value });
-  }
-
-  /* ----- Tab 6: Export ----- */
-  function renderExportTab(container) {
-    const s = Memo.store.getSettings();
-    container.innerHTML = `
-      <div class="memo-section-title">导出清晰度</div>
-      <div class="memo-cat-row">
-        ${[[1, '普通 1x'], [2, '高清 2x (推荐)'], [3, '超清 3x']].map(([q, lb]) =>
-          `<button type="button" class="memo-chip${s.exportQuality === q ? ' is-active' : ''}" data-q="${q}">${lb}</button>`
-        ).join('')}
-        <button type="button" class="memo-chip${s.transparentBg ? ' is-active' : ''}" id="ex-trans">透明底 PNG</button>
-      </div>
-
-      <div class="memo-export-actions">
-        <button type="button" class="memo-btn-primary" id="ex-vault" style="grid-column:1 / -1;">存入酒馆匣（即将对接角色卡直推）</button>
-        <button type="button" class="memo-btn-secondary" id="ex-download">下载到本地 PNG</button>
-        <button type="button" class="memo-btn-secondary" id="ex-popup">弹图长按保存</button>
-        <button type="button" class="memo-btn-secondary" id="ex-copy" style="grid-column:1 / -1;">复制当前图到剪贴板</button>
-      </div>
-
-      <div class="memo-export-list" id="memo-export-list">
-        ${exportedFiles.map((f, idx) => `
-          <div class="memo-export-row">
-            <span>${escapeHtml(f.name)}</span>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="memo-mini-btn" data-dl="${idx}">下载</button>
-              <button type="button" class="memo-mini-btn" data-vw="${idx}">长按原图</button>
+        ${d.entries.map((e, i) => `
+          <div class="memo-entry-box" data-eid="${e.id}">
+            <div class="memo-entry-box-head">
+              <span>第 ${i + 1} 段</span>
+              <div style="display:flex;gap:5px;">
+                ${i > 0 ? `<button type="button" class="memo-mini-btn" data-act="join">${e.join === 'divider' ? '✦ 分隔' : '衔接'}</button>` : ''}
+                ${i > 0 ? '<button type="button" class="memo-mini-btn" data-act="up">↑</button>' : ''}
+                ${i < d.entries.length - 1 ? '<button type="button" class="memo-mini-btn" data-act="down">↓</button>' : ''}
+                <button type="button" class="memo-mini-btn" data-act="del" style="color:#f0948c;">删</button>
+              </div>
             </div>
+            <textarea class="memo-textarea" data-act="edit">${escapeHtml(e.text)}</textarea>
           </div>
         `).join('')}
+      `;
+    } else if (activeEditSub === 'meta') {
+      inner = `
+        <div class="memo-form-row"><label>书名</label><input class="memo-input" id="m-book" value="${escapeHtml(d.bookName)}" placeholder="书名或标题" /></div>
+        <div class="memo-form-row"><label>章名</label><input class="memo-input" id="m-chap" value="${escapeHtml(d.chapter)}" placeholder="可选章节名" /></div>
+        <div class="memo-form-row"><label>角色/作者</label><input class="memo-input" id="m-author" value="${escapeHtml(d.author)}" /></div>
+        <div class="memo-form-row"><label>日期</label><input class="memo-input" id="m-date" value="${escapeHtml(d.date)}" /></div>
+        <div class="memo-hrow" style="margin:10px 0;">
+          ${[['char', '角色头像'], ['user', '用户头像'], ['none', '无头像']].map(([k, lb]) =>
+            `<button type="button" class="memo-dchip${s.avatarSource === k ? ' is-active' : ''}" data-av="${k}">${lb}</button>`
+          ).join('')}
+          <button type="button" class="memo-dchip${s.showWatermark ? ' is-active' : ''}" id="m-wm-tog">水印</button>
+        </div>
+        ${s.showWatermark ? `<div class="memo-form-row"><label>水印文字</label><input class="memo-input" id="m-wm" value="${escapeHtml(s.watermarkText)}" /></div>` : ''}
+      `;
+    } else {
+      inner = `
+        <div class="memo-hrow" style="margin-bottom:12px;">
+          <button type="button" class="memo-dchip${s.maskChar ? ' is-active' : ''}" id="mk-c">打码角色名</button>
+          <button type="button" class="memo-dchip${s.maskUser ? ' is-active' : ''}" id="mk-u">打码用户名</button>
+        </div>
+        <div class="memo-hrow" style="margin-bottom:12px;">
+          ${[['black', '涂黑块'], ['symbol', '██符号'], ['custom', '自定义词'], ['pixel', '像素小动物']].map(([k, lb]) =>
+            `<button type="button" class="memo-dchip${s.maskStyle === k ? ' is-active' : ''}" data-ms="${k}">${lb}</button>`
+          ).join('')}
+        </div>
+        ${s.maskStyle === 'custom' ? `<div class="memo-form-row"><label>替换词</label><input class="memo-input" id="mk-cu" value="${escapeHtml(s.maskCustomText)}" /></div>` : ''}
+        ${s.maskStyle === 'pixel' ? `
+          <div class="memo-hrow" style="margin-bottom:10px;">
+            ${Object.entries(Memo.typography.PIXEL_ICONS).map(([k, v]) =>
+              `<button type="button" class="memo-dchip${s.maskPixelKind === k ? ' is-active' : ''}" data-px="${k}" style="display:inline-flex;align-items:center;gap:5px;">${v.svg}${v.label}</button>`
+            ).join('')}
+          </div>
+        ` : ''}
+        <textarea class="memo-textarea" id="mk-ex" placeholder="额外打码词（逗号或换行分隔）">${escapeHtml(s.maskExtraWords)}</textarea>
+      `;
+    }
+
+    box.innerHTML = `
+      <div class="memo-subtabs">
+        ${[['text', '正文草稿'], ['meta', '出处信息'], ['mask', '隐私打码']].map(([k, lb]) =>
+          `<button type="button" class="memo-dchip${activeEditSub === k ? ' is-active' : ''}" data-sub="${k}" style="padding:6px 14px;font-size:12px;">${lb}</button>`
+        ).join('')}
       </div>
+      ${inner}
     `;
 
-    container.querySelectorAll('[data-q]').forEach((b) => {
-      b.onclick = () => { Memo.store.updateSettings({ exportQuality: Number(b.dataset.q) }); renderExportTab(container); };
+    box.querySelectorAll('[data-sub]').forEach((b) => {
+      b.onclick = () => { activeEditSub = b.dataset.sub; renderEditDrawer(box); };
     });
-    container.querySelector('#ex-trans').onclick = () => {
-      Memo.store.updateSettings({ transparentBg: !s.transparentBg });
-      renderExportTab(container);
-    };
-    container.querySelector('#ex-vault').onclick = () => runExport('vault');
-    container.querySelector('#ex-download').onclick = () => runExport('download');
-    container.querySelector('#ex-popup').onclick = () => runExport('popup');
-    container.querySelector('#ex-copy').onclick = () => runExport('copy');
 
-    container.querySelectorAll('[data-dl]').forEach((b) => {
-      b.onclick = () => {
-        const f = exportedFiles[Number(b.dataset.dl)];
-        if (f) Memo.exporter.triggerAnchorDownload(f.url, f.name);
-      };
+    if (activeEditSub === 'text') {
+      box.querySelector('#e-add').onclick = () => { Memo.store.addEntry('在这里输入文字…'); renderEditDrawer(box); };
+      const clr = box.querySelector('#e-clr');
+      if (clr) clr.onclick = () => { Memo.store.clearEntries(); renderEditDrawer(box); };
+      box.querySelectorAll('.memo-entry-box').forEach((eb) => {
+        const id = eb.dataset.eid;
+        eb.querySelector('textarea').oninput = (ev) => Memo.store.updateEntryText(id, ev.target.value);
+        eb.querySelectorAll('button[data-act]').forEach((btn) => {
+          btn.onclick = () => {
+            const a = btn.dataset.act;
+            if (a === 'del') Memo.store.removeEntry(id);
+            else if (a === 'up') Memo.store.moveEntry(id, -1);
+            else if (a === 'down') Memo.store.moveEntry(id, 1);
+            else if (a === 'join') Memo.store.toggleEntryJoin(id);
+            renderEditDrawer(box);
+          };
+        });
+      });
+    } else if (activeEditSub === 'meta') {
+      box.querySelector('#m-book').oninput = (e) => Memo.store.updateDraft({ bookName: e.target.value });
+      box.querySelector('#m-chap').oninput = (e) => Memo.store.updateDraft({ chapter: e.target.value });
+      box.querySelector('#m-author').oninput = (e) => Memo.store.updateDraft({ author: e.target.value });
+      box.querySelector('#m-date').oninput = (e) => Memo.store.updateDraft({ date: e.target.value });
+      box.querySelectorAll('[data-av]').forEach((b) => {
+        b.onclick = () => { Memo.store.updateSettings({ avatarSource: b.dataset.av, showAvatar: b.dataset.av !== 'none' }); renderEditDrawer(box); };
+      });
+      box.querySelector('#m-wm-tog').onclick = () => { Memo.store.updateSettings({ showWatermark: !s.showWatermark }); renderEditDrawer(box); };
+      const wm = box.querySelector('#m-wm');
+      if (wm) wm.oninput = (e) => Memo.store.updateSettings({ watermarkText: e.target.value });
+    } else {
+      box.querySelector('#mk-c').onclick = () => { Memo.store.updateSettings({ maskChar: !s.maskChar }); renderEditDrawer(box); };
+      box.querySelector('#mk-u').onclick = () => { Memo.store.updateSettings({ maskUser: !s.maskUser }); renderEditDrawer(box); };
+      box.querySelectorAll('[data-ms]').forEach((b) => { b.onclick = () => { Memo.store.updateSettings({ maskStyle: b.dataset.ms }); renderEditDrawer(box); }; });
+      box.querySelectorAll('[data-px]').forEach((b) => { b.onclick = () => { Memo.store.updateSettings({ maskPixelKind: b.dataset.px }); renderEditDrawer(box); }; });
+      const cu = box.querySelector('#mk-cu');
+      if (cu) cu.oninput = (e) => Memo.store.updateSettings({ maskCustomText: e.target.value });
+      box.querySelector('#mk-ex').oninput = (e) => Memo.store.updateSettings({ maskExtraWords: e.target.value });
+    }
+  }
+
+  /* ===== Drawer 4: Export / Save ===== */
+  function renderSaveDrawer(box) {
+    const s = Memo.store.getSettings();
+    box.innerHTML = `
+      <div class="memo-drawer-sec">
+        <h4>清晰度与透明底</h4>
+        <div class="memo-hrow">
+          <button type="button" class="memo-dchip${s.exportQuality === 2 ? ' is-active' : ''}" data-q="2">高清 2x</button>
+          <button type="button" class="memo-dchip${s.exportQuality === 3 ? ' is-active' : ''}" data-q="3">超清 3x</button>
+          <button type="button" class="memo-dchip${s.transparentBg ? ' is-active' : ''}" id="sv-trans">透明底 PNG</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+        <button type="button" class="memo-pill-btn is-primary" id="sv-vault" style="grid-column:1 / -1;">存入酒馆匣（角色卡直推即将接入）</button>
+        <button type="button" class="memo-pill-btn" id="sv-dl">下载到本地</button>
+        <button type="button" class="memo-pill-btn" id="sv-pop">弹图长按保存</button>
+        <button type="button" class="memo-pill-btn" id="sv-cp" style="grid-column:1 / -1;">复制到剪贴板</button>
+      </div>
+    `;
+    box.querySelectorAll('[data-q]').forEach((b) => {
+      b.onclick = () => { Memo.store.updateSettings({ exportQuality: Number(b.dataset.q) }); renderSaveDrawer(box); };
     });
-    container.querySelectorAll('[data-vw]').forEach((b) => {
-      b.onclick = () => {
-        const f = exportedFiles[Number(b.dataset.vw)];
-        if (f) Memo.exporter.openLongPressViewer(f.url, f.name);
-      };
-    });
+    box.querySelector('#sv-trans').onclick = () => {
+      Memo.store.updateSettings({ transparentBg: !s.transparentBg });
+      renderSaveDrawer(box);
+    };
+    box.querySelector('#sv-vault').onclick = () => runExport('vault');
+    box.querySelector('#sv-dl').onclick = () => runExport('download');
+    box.querySelector('#sv-pop').onclick = () => runExport('popup');
+    box.querySelector('#sv-cp').onclick = () => runExport('copy');
   }
 
   async function runExport(mode) {
     if (isExporting || !isOpen()) return;
     const cardEls = Array.from(overlayEl.querySelectorAll('#memo-stage-cards .memo-card'));
     if (!cardEls.length) return;
-
     isExporting = true;
     const s = Memo.store.getSettings();
     const d = Memo.store.getDraft();
-    const baseName = Memo.exporter.sanitizeFilename(d.title || d.bookName || d.author || 'Memo书摘');
+    const baseName = Memo.exporter.sanitizeFilename(d.bookName || d.title || d.author || 'Memo书摘');
 
     try {
-      toast('正在生成高清书摘图…', 'info');
+      toast('正在生成高清图片…', 'info');
       revokeExports();
-      let anyReduced = false;
-
       for (let i = 0; i < cardEls.length; i++) {
         const res = await Memo.exporter.renderCardElementToBlob(cardEls[i], { quality: s.exportQuality });
-        if (res.reduced) anyReduced = true;
         const suffix = cardEls.length > 1 ? `-${String(i + 1).padStart(2, '0')}` : '';
         const name = `${baseName}${suffix}.png`;
         const url = host.URL.createObjectURL(res.blob);
         exportedFiles.push({ name, url, blob: res.blob });
       }
-
-      if (activeTab === 'export') renderTab();
-
       if (mode === 'vault') {
-        await Memo.exporter.pushBlobToSTVault(exportedFiles[0].blob, {
-          charName: d.author,
-          filename: exportedFiles[0].name
-        });
-        // Show long-press viewer as temporary preview until Phase 5 bridge lands
+        await Memo.exporter.pushBlobToSTVault(exportedFiles[0].blob, { charName: d.author, filename: exportedFiles[0].name });
         Memo.exporter.openLongPressViewer(exportedFiles[0].url, exportedFiles[0].name);
       } else if (mode === 'popup') {
         Memo.exporter.openLongPressViewer(exportedFiles[0].url, exportedFiles[0].name);
@@ -4234,14 +3446,9 @@
       } else {
         for (let i = 0; i < exportedFiles.length; i++) {
           Memo.exporter.triggerAnchorDownload(exportedFiles[i].url, exportedFiles[i].name);
-          if (i + 1 < exportedFiles.length) {
-            await new Promise((r) => host.setTimeout(r, 250));
-          }
+          if (i + 1 < exportedFiles.length) await new Promise((r) => host.setTimeout(r, 250));
         }
-        toast(
-          `已生成 ${exportedFiles.length} 张 PNG` + (anyReduced ? '（已自动适配手机画布上限防闪退）' : ''),
-          'success'
-        );
+        toast(`已保存 ${exportedFiles.length} 张 PNG`, 'success');
       }
     } catch (err) {
       toast('导出失败：' + (err?.message || err), 'error');
@@ -4256,11 +3463,7 @@
 
   onCleanup(close);
 
-  Memo.editor = {
-    open,
-    close,
-    isOpen
-  };
+  Memo.editor = { open, close, isOpen };
 
   }
 
@@ -4296,12 +3499,6 @@
       item.tabIndex = 0;
       item.innerHTML = `<i class="fa-fw fa-solid fa-bookmark extensionsMenuExtensionButton" aria-hidden="true"></i><span>Memo 书摘</span>`;
       item.onclick = () => Memo.editor.open();
-      item.onkeydown = (e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          Memo.editor.open();
-        }
-      };
       menu.appendChild(item);
     };
 
@@ -4318,9 +3515,7 @@
   function bindSTEvents() {
     const ctx = getSTContext();
     if (!ctx || !ctx.eventSource || !ctx.eventTypes) return;
-    const onChatChanged = () => {
-      Memo.store.syncMetaFromCurrentChat(false);
-    };
+    const onChatChanged = () => Memo.store.syncMetaFromCurrentChat(false);
     const ev = ctx.eventTypes.CHAT_CHANGED;
     if (ev) {
       ctx.eventSource.on(ev, onChatChanged);
@@ -4334,12 +3529,11 @@
     const api = {
       version: Memo.VERSION,
       buildHash: Memo.BUILD_HASH,
-      open: (tab) => Memo.editor.open(tab),
+      open: () => Memo.editor.open(),
       close: () => Memo.editor.close(),
-      openSentencePicker: (mesEl) => Memo.picker.openSentencePicker(mesEl),
       addExcerpt: (text, meta) => Memo.store.addEntry(text, meta),
       getDraft: () => Memo.store.getDraft(),
-      getTemplates: () => Memo.templates.BUILTIN_TEMPLATES.map((t) => ({ id: t.id, name: t.name, category: t.category }))
+      getTemplates: () => Memo.templates.BUILTIN_TEMPLATES.map((t) => ({ id: t.id, name: t.name }))
     };
     host.MemoExcerpt = api;
     onCleanup(() => {

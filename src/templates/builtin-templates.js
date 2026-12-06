@@ -1,554 +1,448 @@
-  // 16 Phase-1 Built-in Unified CSS Templates (Paper & Books + Minimalist Cards)
+  // 8 truly distinct, museum-grade architectural templates on unified .memo-card CSS
   const BUILTIN_TEMPLATES = [
-    /* ================= 纸页与书籍 (9) ================= */
+    /* 1. 经典 (Classic) */
     {
-      id: 'print-novel',
-      name: '小说章页',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'cream',
-      previewColors: ['#faf3e4', '#28251f', '#8a6d4b'],
+      id: 'classic',
+      name: '经典',
       css: `
-.memo-card.memo-tpl-print-novel {
-  --memo-bg: #faf3e4;
-  --memo-ink: #28251f;
-  --memo-muted: #7c7160;
-  --memo-accent: #8a6d4b;
-  --memo-quote: #7d4e2d;
-  --memo-rule: rgba(40, 37, 31, 0.16);
-  --memo-pad-x: 38px;
-  --memo-pad-y: 44px;
-}
-.memo-card.memo-tpl-print-novel .memo-eyebrow {
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--memo-rule);
-  margin-bottom: 18px;
-}
-.memo-card.memo-tpl-print-novel .memo-title {
-  text-align: center;
-  margin-bottom: 8px;
-  font-size: 1.32em;
-}
-.memo-card.memo-tpl-print-novel .memo-p {
-  text-indent: 2em;
-}
-`
-    },
-    {
-      id: 'print-essay',
-      name: '散文内页',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'xuan',
-      previewColors: ['#faf7ef', '#2d2a24', '#6d665a'],
-      css: `
-.memo-card.memo-tpl-print-essay {
-  --memo-bg: #faf7ef;
-  --memo-ink: #2d2a24;
-  --memo-muted: #82796c;
-  --memo-accent: #6d665a;
-  --memo-quote: #8b5a3c;
-  --memo-pad-x: 44px;
-  --memo-pad-y: 52px;
-}
-.memo-card.memo-tpl-print-essay .memo-header {
-  text-align: left;
+.memo-card.memo-tpl-classic .memo-classic-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   margin-bottom: 26px;
 }
-.memo-card.memo-tpl-print-essay .memo-title {
+.memo-card.memo-tpl-classic .memo-classic-name {
+  font-size: 16px;
   font-weight: 600;
-  font-size: 1.25em;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.05em;
+  line-height: 1.3;
 }
-.memo-card.memo-tpl-print-essay .memo-footer {
-  border-top: 0;
-  justify-content: flex-end;
-  padding-top: 8px;
-}
-.memo-card.memo-tpl-print-essay .memo-avatar { display: none; }
-`
-    },
-    {
-      id: 'print-classics',
-      name: '译著书页',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'cream',
-      previewColors: ['#f8f3e9', '#2b2723', '#60594d'],
-      css: `
-.memo-card.memo-tpl-print-classics {
-  --memo-bg: #f8f3e9;
-  --memo-ink: #2b2723;
-  --memo-muted: #70685b;
-  --memo-accent: #60594d;
-  --memo-quote: #734c33;
-  --memo-rule: rgba(43, 39, 35, 0.22);
-  --memo-pad-x: 40px;
-  --memo-pad-y: 46px;
-}
-.memo-card.memo-tpl-print-classics .memo-inner::before {
-  content: "";
-  display: block;
-  height: 3px;
-  border-top: 1px solid var(--memo-rule);
-  border-bottom: 1px solid var(--memo-rule);
-  margin-bottom: 22px;
-}
-.memo-card.memo-tpl-print-classics .memo-title {
-  text-align: center;
-  font-size: 1.28em;
-  letter-spacing: 0.14em;
-}
-.memo-card.memo-tpl-print-classics .memo-footer {
-  border-top: 3px double var(--memo-rule);
-}
-`
-    },
-    {
-      id: 'fold-mail',
-      name: '折痕来信',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'xuan',
-      previewColors: ['#faf7f4', '#24211e', '#8e7f75'],
-      css: `
-.memo-card.memo-tpl-fold-mail {
-  --memo-bg: #faf7f4;
-  --memo-ink: #24211e;
-  --memo-muted: #7c716a;
-  --memo-accent: #8e7f75;
-  --memo-quote: #7c4d3a;
-  --memo-pad-x: 40px;
-  --memo-pad-y: 46px;
-}
-.memo-card.memo-tpl-fold-mail .memo-fx-layer {
-  background:
-    linear-gradient(180deg, transparent 32.5%, rgba(0,0,0,0.045) 33.2%, rgba(255,255,255,0.45) 33.8%, transparent 35%),
-    linear-gradient(180deg, transparent 66%, rgba(0,0,0,0.045) 66.7%, rgba(255,255,255,0.45) 67.3%, transparent 68.5%);
-}
-.memo-card.memo-tpl-fold-mail .memo-eyebrow {
-  justify-content: flex-end;
-  font-style: italic;
-}
-.memo-card.memo-tpl-fold-mail .memo-footer {
-  border-top: 1px dashed var(--memo-rule);
-}
-`
-    },
-    {
-      id: 'mountain-mail',
-      name: '山印信笺',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'xuan',
-      previewColors: ['#faf9f6', '#211f1e', '#b24a3e'],
-      css: `
-.memo-card.memo-tpl-mountain-mail {
-  --memo-bg: #faf9f6;
-  --memo-ink: #211f1e;
-  --memo-muted: #7a746e;
-  --memo-accent: #b24a3e;
-  --memo-quote: #9c4237;
-  --memo-pad-x: 40px;
-  --memo-pad-y: 48px;
-}
-.memo-card.memo-tpl-mountain-mail .memo-deco-layer {
-  background: radial-gradient(ellipse 90% 35% at 50% 105%, rgba(120, 134, 140, 0.14), transparent 72%);
-}
-.memo-card.memo-tpl-mountain-mail .memo-inner::after {
-  content: "拾";
-  position: absolute;
-  top: 22px;
-  right: 24px;
-  width: 24px;
-  height: 24px;
-  border: 1.5px solid var(--memo-accent);
-  color: var(--memo-accent);
+.memo-card.memo-tpl-classic .memo-classic-date {
   font-size: 12px;
-  line-height: 21px;
+  color: var(--memo-sub);
+  margin-top: 3px;
+  letter-spacing: 0.05em;
+}
+.memo-card.memo-tpl-classic .memo-body {
+  margin-bottom: 26px;
+}
+.memo-card.memo-tpl-classic .memo-source-block {
+  display: block;
+  font-size: 13px;
+  color: var(--memo-sub);
+  line-height: 1.8;
+  letter-spacing: 0.08em;
+}
+.memo-card.memo-tpl-classic .memo-source-title::before { content: "／ "; }
+.memo-card.memo-tpl-classic .memo-source-author { padding-left: 1.3em; margin-top: 2px; }
+`
+    },
+
+    /* 2. 人像 (Portrait) */
+    {
+      id: 'portrait',
+      name: '人像',
+      css: `
+.memo-card.memo-tpl-portrait .memo-inner {
+  padding: 38px 30px 28px;
   text-align: center;
-  border-radius: 3px;
-  opacity: 0.72;
 }
-.memo-card.memo-tpl-mountain-mail .memo-footer {
-  border-top: 0;
-}
-`
-    },
-    {
-      id: 'blue-chapter',
-      name: '湖蓝章页',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'watercolor',
-      previewColors: ['#f8fafb', '#1c242b', '#5d8299'],
-      css: `
-.memo-card.memo-tpl-blue-chapter {
-  --memo-bg: #f8fafb;
-  --memo-ink: #1c242b;
-  --memo-muted: #6c808f;
-  --memo-accent: #5d8299;
-  --memo-quote: #396885;
-  --memo-rule: rgba(93, 130, 153, 0.25);
-  --memo-pad-x: 38px;
-  --memo-pad-y: 44px;
-}
-.memo-card.memo-tpl-blue-chapter .memo-deco-layer {
-  border-top: 5px solid var(--memo-accent);
-}
-.memo-card.memo-tpl-blue-chapter .memo-title {
-  color: var(--memo-accent);
-  border-left: 3px solid var(--memo-accent);
-  padding-left: 12px;
-  font-size: 1.24em;
-}
-`
-    },
-    {
-      id: 'letter-lined',
-      name: '横线手札',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'cream',
-      previewColors: ['#faf5e9', '#40382f', '#a65a4c'],
-      css: `
-.memo-card.memo-tpl-letter-lined {
-  --memo-bg: #faf5e9;
-  --memo-ink: #40382f;
-  --memo-muted: #8a7c6d;
-  --memo-accent: #a65a4c;
-  --memo-quote: #9c4d3f;
-  --memo-pad-x: 44px;
-  --memo-pad-y: 42px;
-}
-.memo-card.memo-tpl-letter-lined .memo-deco-layer {
-  border-left: 1.5px solid rgba(166, 90, 76, 0.28);
-  left: 28px;
-}
-.memo-card.memo-tpl-letter-lined .memo-body {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0,
-    transparent calc(1.85em - 1px),
-    rgba(64, 56, 47, 0.11) calc(1.85em - 1px),
-    rgba(64, 56, 47, 0.11) 1.85em
-  );
-  background-position: 0 0.25em;
-}
-`
-    },
-    {
-      id: 'folio-side',
-      name: '侧题书页',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'linen',
-      previewColors: ['#f9f6ee', '#35312c', '#88735b'],
-      css: `
-.memo-card.memo-tpl-folio-side {
-  --memo-bg: #f9f6ee;
-  --memo-ink: #35312c;
-  --memo-muted: #88735b;
-  --memo-accent: #88735b;
-  --memo-quote: #7d5336;
-  --memo-pad-x: 34px;
-  --memo-pad-y: 40px;
-}
-.memo-card.memo-tpl-folio-side:not(.memo-vertical) .memo-inner {
-  display: grid;
-  grid-template-columns: 54px 1fr;
-  grid-template-rows: auto 1fr auto;
-  column-gap: 20px;
-}
-.memo-card.memo-tpl-folio-side:not(.memo-vertical) .memo-header {
-  grid-column: 1;
-  grid-row: 1 / 4;
-  writing-mode: vertical-rl;
-  border-right: 1px solid var(--memo-rule);
-  padding-right: 12px;
-  margin-bottom: 0;
+.memo-card.memo-tpl-portrait .memo-portrait-head {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: center;
 }
-.memo-card.memo-tpl-folio-side:not(.memo-vertical) .memo-body {
-  grid-column: 2;
-  grid-row: 1 / 3;
+.memo-card.memo-tpl-portrait .memo-portrait-avatar {
+  width: 82px;
+  height: 82px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-bottom: 14px;
+  box-shadow: 0 0 0 4px rgba(127, 127, 127, 0.14);
 }
-.memo-card.memo-tpl-folio-side:not(.memo-vertical) .memo-footer {
-  grid-column: 2;
-  grid-row: 3;
+.memo-card.memo-tpl-portrait .memo-portrait-name {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
 }
+.memo-card.memo-tpl-portrait .memo-portrait-date {
+  font-size: 12px;
+  color: var(--memo-sub);
+  margin-top: 4px;
+  letter-spacing: 0.06em;
+}
+.memo-card.memo-tpl-portrait .memo-portrait-line {
+  width: 36px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.35;
+  margin: 18px auto 22px;
+}
+.memo-card.memo-tpl-portrait .memo-body {
+  text-align: left;
+}
+.memo-card.memo-tpl-portrait .memo-source-block {
+  display: block;
+  margin-top: 26px;
+  font-size: 13px;
+  color: var(--memo-sub);
+  letter-spacing: 0.08em;
+  text-align: center;
+}
+.memo-card.memo-tpl-portrait .memo-source-title::before { content: "／ "; }
+.memo-card.memo-tpl-portrait .memo-watermark { text-align: center; }
 `
     },
+
+    /* 3. 双人横幅 (Landscape Dual-Avatar) */
     {
-      id: 'slant-chapter',
-      name: '斜章扉页',
-      category: 'paper',
-      categoryLabel: '纸页与书籍',
-      defaultPaper: 'cream',
-      previewColors: ['#fbf5ec', '#241f1a', '#7c6f60'],
+      id: 'landscape',
+      name: '双人',
       css: `
-.memo-card.memo-tpl-slant-chapter {
-  --memo-bg: #fbf5ec;
-  --memo-ink: #241f1a;
-  --memo-muted: #7c6f60;
-  --memo-accent: #60584e;
-  --memo-quote: #8f4f32;
-  --memo-pad-x: 40px;
-  --memo-pad-y: 50px;
+.memo-card.memo-tpl-landscape .memo-inner {
+  padding: 34px 28px 26px;
+  text-align: center;
 }
-.memo-card.memo-tpl-slant-chapter .memo-deco-layer::before {
-  content: "";
-  position: absolute;
-  top: -20px;
-  right: 26px;
-  width: 1px;
-  height: 110px;
-  background: var(--memo-rule);
-  transform: rotate(22deg);
+.memo-card.memo-tpl-landscape .memo-dual-avatars {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
-.memo-card.memo-tpl-slant-chapter .memo-title {
-  font-size: 1.45em;
-  font-style: italic;
-  letter-spacing: 0.08em;
+.memo-card.memo-tpl-landscape .memo-dual-imgs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.memo-card.memo-tpl-landscape .memo-dual-img {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 0 0 3px rgba(127, 127, 127, 0.14);
+}
+.memo-card.memo-tpl-landscape .memo-dual-names {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.memo-card.memo-tpl-landscape .memo-dual-x {
+  opacity: 0.42;
+  margin: 0 9px;
+  font-weight: 400;
+}
+.memo-card.memo-tpl-landscape .memo-dual-date {
+  font-size: 12px;
+  color: var(--memo-sub);
+  margin-top: 4px;
+}
+.memo-card.memo-tpl-landscape .memo-dual-line {
+  width: 36px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.35;
+  margin: 16px auto 22px;
+}
+.memo-card.memo-tpl-landscape .memo-body {
+  text-align: left;
+}
+.memo-card.memo-tpl-landscape .memo-source-block {
+  display: block;
+  margin-top: 24px;
+  font-size: 13px;
+  color: var(--memo-sub);
+  text-align: center;
+}
+.memo-card.memo-tpl-landscape .memo-source-title::before { content: "／ "; }
+.memo-card.memo-tpl-landscape .memo-watermark { text-align: center; }
+`
+    },
+
+    /* 4. 磁带 (Mixtape) */
+    {
+      id: 'mixtape',
+      name: '磁带',
+      css: `
+.memo-card.memo-tpl-mixtape .memo-inner {
+  padding: 26px 26px 22px;
+}
+.memo-card.memo-tpl-mixtape .memo-tape-strip {
+  display: block;
+  height: 11px;
+  background: repeating-linear-gradient(90deg, currentColor 0 8px, transparent 8px 14px);
+  opacity: 0.34;
+  margin: 0 -8px 20px;
+}
+.memo-card.memo-tpl-mixtape .memo-tape-strip.is-bottom {
+  margin: 22px -8px 12px;
+}
+.memo-card.memo-tpl-mixtape .memo-main-layout {
+  display: grid;
+  grid-template-columns: 98px 1fr;
+  gap: 16px;
+  flex: 1 1 auto;
+}
+.memo-card.memo-tpl-mixtape .memo-mixtape-side {
+  display: flex;
+  flex-direction: column;
+  font-family: "JetBrains Mono", "SF Mono", ui-monospace, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  line-height: 1.8;
+  color: var(--memo-sub);
+}
+.memo-card.memo-tpl-mixtape .memo-mt-track {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--memo-fg);
+  letter-spacing: 0.2em;
+  margin-bottom: 2px;
+}
+.memo-card.memo-tpl-mixtape .memo-mt-side {
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  opacity: 0.72;
+  margin-bottom: 12px;
+}
+.memo-card.memo-tpl-mixtape .memo-body {
+  padding-left: 15px;
+  border-left: 3px solid currentColor;
+}
+.memo-card.memo-tpl-mixtape .memo-p {
+  text-indent: 0;
+}
+.memo-card.memo-tpl-mixtape .memo-watermark {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  margin-top: 6px;
 }
 `
     },
 
-    /* ================= 简约书摘卡 (7) ================= */
+    /* 5. 影帧 (Filmframe) */
     {
-      id: 'classic-card',
-      name: '经典留白',
-      category: 'card',
-      categoryLabel: '简约书摘卡',
-      defaultPaper: 'none',
-      previewColors: ['#ffffff', '#222222', '#c07a56'],
+      id: 'filmframe',
+      name: '影帧',
       css: `
-.memo-card.memo-tpl-classic-card {
-  --memo-bg: #ffffff;
-  --memo-ink: #222222;
-  --memo-muted: #8a8a8a;
-  --memo-accent: #c07a56;
-  --memo-quote: #b05c38;
-  --memo-rule: rgba(0, 0, 0, 0.08);
-  --memo-radius: 16px;
-  --memo-pad-x: 34px;
-  --memo-pad-y: 38px;
+.memo-card.memo-tpl-filmframe {
+  min-height: 440px;
 }
-.memo-card.memo-tpl-classic-card .memo-body::before {
-  content: "“";
-  display: block;
-  font-family: Georgia, serif;
-  font-size: 3.4em;
-  line-height: 0.6;
-  color: var(--memo-accent);
-  opacity: 0.35;
-  margin-bottom: 10px;
+.memo-card.memo-tpl-filmframe .memo-inner {
+  padding: 0;
 }
-`
-    },
-    {
-      id: 'cinema-frame',
-      name: '影帧字幕',
-      category: 'card',
-      categoryLabel: '简约书摘卡',
-      defaultPaper: 'dark',
-      previewColors: ['#111214', '#ece8df', '#d9b574'],
-      css: `
-.memo-card.memo-tpl-cinema-frame {
-  --memo-bg: #111214;
-  --memo-ink: #ece8df;
-  --memo-muted: #938e84;
-  --memo-accent: #d9b574;
-  --memo-quote: #f2cf8d;
-  --memo-rule: rgba(236, 232, 223, 0.14);
-  --memo-radius: 4px;
-  --memo-pad-x: 36px;
-  --memo-pad-y: 52px;
+.memo-card.memo-tpl-filmframe .memo-film-bar {
+  display: flex;
+  height: 24px;
+  background: #0d0d0e;
+  align-items: center;
+  justify-content: space-around;
+  padding: 0 10px;
+  flex: 0 0 auto;
 }
-.memo-card.memo-tpl-cinema-frame .memo-deco-layer {
-  border-top: 22px solid #050506;
-  border-bottom: 22px solid #050506;
+.memo-card.memo-tpl-filmframe .memo-film-hole {
+  width: 12px;
+  height: 8px;
+  background: var(--memo-bg);
+  border-radius: 1.5px;
 }
-.memo-card.memo-tpl-cinema-frame .memo-p {
-  text-align: center;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
-}
-.memo-card.memo-tpl-cinema-frame .memo-title {
-  text-align: center;
-  color: var(--memo-accent);
-  font-size: 1.12em;
-  letter-spacing: 0.2em;
-}
-.memo-card.memo-tpl-cinema-frame .memo-footer {
-  border-top: 0;
+.memo-card.memo-tpl-filmframe .memo-main-layout {
+  padding: 38px 30px 24px;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
   justify-content: center;
 }
+.memo-card.memo-tpl-filmframe .memo-body {
+  text-align: center;
+  font-style: italic;
+}
+.memo-card.memo-tpl-filmframe .memo-p {
+  text-indent: 0;
+}
+.memo-card.memo-tpl-filmframe .memo-source-block {
+  display: block;
+  padding: 0 30px 18px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--memo-sub);
+  letter-spacing: 0.16em;
+  line-height: 1.85;
+}
+.memo-card.memo-tpl-filmframe .memo-source-author {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--memo-fg);
+  margin-bottom: 2px;
+}
+.memo-card.memo-tpl-filmframe .memo-watermark {
+  margin-top: 0;
+  background: #0d0d0e;
+  color: rgba(255, 255, 255, 0.82);
+  opacity: 1;
+  font-size: 10px;
+  padding: 8px 18px;
+  letter-spacing: 0.22em;
+  text-align: right;
+}
 `
     },
+
+    /* 6. 诗笺 (Verse - Vertical Writing) */
     {
-      id: 'vintage-tape',
-      name: '复古磁带',
-      category: 'card',
-      categoryLabel: '简约书摘卡',
-      defaultPaper: 'kraft',
-      previewColors: ['#f3ead8', '#2a241f', '#d95d39'],
+      id: 'verse',
+      name: '诗笺',
       css: `
-.memo-card.memo-tpl-vintage-tape {
-  --memo-bg: #f3ead8;
-  --memo-ink: #2a241f;
-  --memo-muted: #766a5e;
-  --memo-accent: #d95d39;
-  --memo-quote: #c24b29;
-  --memo-rule: rgba(42, 36, 31, 0.18);
-  --memo-radius: 14px;
-  --memo-pad-x: 32px;
-  --memo-pad-y: 36px;
+.memo-card.memo-tpl-verse .memo-inner {
+  padding: 32px 26px 22px;
 }
-.memo-card.memo-tpl-vintage-tape .memo-deco-layer {
-  border: 10px solid #2c2a29;
-  border-radius: 14px;
+.memo-card.memo-tpl-verse .memo-main-layout {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 16px;
+  align-items: start;
+  flex: 1 1 auto;
 }
-.memo-card.memo-tpl-vintage-tape .memo-inner::before {
-  content: "SIDE A · 90 MIN";
-  display: block;
-  background: var(--memo-accent);
-  color: #fff8ef;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 11px;
-  letter-spacing: 0.18em;
-  padding: 5px 12px;
-  border-radius: 4px;
+.memo-card.memo-tpl-verse .memo-body {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.16em;
+  max-height: 400px;
+  justify-self: end;
+}
+.memo-card.memo-tpl-verse .memo-p {
+  text-indent: 2em;
+  margin: 0 0 0 12px;
+}
+.memo-card.memo-tpl-verse .memo-verse-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: 12px;
+  letter-spacing: 0.3em;
+  color: var(--memo-sub);
+  border-left: 1px solid currentColor;
+  padding: 6px 6px 6px 14px;
+}
+.memo-card.memo-tpl-verse .memo-verse-author {
+  font-size: 15px;
+  color: var(--memo-fg);
+  font-weight: 600;
+}
+.memo-card.memo-tpl-verse .memo-watermark {
+  margin-top: 22px;
+  border-top: 1px solid rgba(127, 127, 127, 0.28);
+  padding-top: 10px;
+}
+`
+    },
+
+    /* 7. 锦书 (Jinshu) */
+    {
+      id: 'jinshu',
+      name: '锦书',
+      css: `
+.memo-card.memo-tpl-jinshu .memo-inner {
+  padding: 32px 30px 24px;
+}
+.memo-card.memo-tpl-jinshu .memo-jinshu-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-bottom: 26px;
+}
+.memo-card.memo-tpl-jinshu .memo-jinshu-vtitle {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: 26px;
+  letter-spacing: 0.36em;
+  line-height: 1.08;
+  font-weight: 600;
+}
+.memo-card.memo-tpl-jinshu .memo-jinshu-vauthor {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: 12px;
+  letter-spacing: 0.28em;
+  color: var(--memo-sub);
+  padding-top: 4px;
+}
+.memo-card.memo-tpl-jinshu .memo-body {
   margin-bottom: 18px;
 }
+.memo-card.memo-tpl-jinshu .memo-source-block {
+  display: block;
+  border-top: 1px solid rgba(127, 127, 127, 0.22);
+  padding-top: 12px;
+  font-size: 12px;
+  color: var(--memo-sub);
+  letter-spacing: 0.08em;
+}
+.memo-card.memo-tpl-jinshu .memo-source-title::before { content: "／ "; }
 `
     },
+
+    /* 8. 日历 (Calendar) */
     {
-      id: 'daily-calendar',
-      name: '单页日历',
-      category: 'card',
-      categoryLabel: '简约书摘卡',
-      defaultPaper: 'cream',
-      previewColors: ['#fcfaf5', '#22201e', '#c94038'],
+      id: 'calendar',
+      name: '日历',
       css: `
-.memo-card.memo-tpl-daily-calendar {
-  --memo-bg: #fcfaf5;
-  --memo-ink: #22201e;
-  --memo-muted: #7f776e;
-  --memo-accent: #c94038;
-  --memo-quote: #b83830;
-  --memo-rule: rgba(34, 32, 30, 0.14);
-  --memo-radius: 10px;
-  --memo-pad-x: 34px;
-  --memo-pad-y: 38px;
+.memo-card.memo-tpl-calendar .memo-inner {
+  padding: 34px 30px 26px;
 }
-.memo-card.memo-tpl-daily-calendar .memo-deco-layer {
-  border-top: 12px solid var(--memo-accent);
+.memo-card.memo-tpl-calendar .memo-cal-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-bottom: 24px;
 }
-.memo-card.memo-tpl-daily-calendar .memo-eyebrow {
-  color: var(--memo-accent);
+.memo-card.memo-tpl-calendar .memo-cal-day {
+  font-size: 62px;
   font-weight: 700;
-  border-bottom: 1.5px solid var(--memo-accent);
-  padding-bottom: 8px;
-  margin-bottom: 16px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
 }
-`
-    },
-    {
-      id: 'poem-vertical',
-      name: '诗笺乌丝栏',
-      category: 'card',
-      categoryLabel: '简约书摘卡',
-      defaultPaper: 'xuan',
-      defaultOrientation: 'vertical',
-      previewColors: ['#f7f1e3', '#27221d', '#a83e36'],
-      css: `
-.memo-card.memo-tpl-poem-vertical {
-  --memo-bg: #f7f1e3;
-  --memo-ink: #27221d;
-  --memo-muted: #7d6f5e;
-  --memo-accent: #a83e36;
-  --memo-quote: #9a372f;
-  --memo-rule: rgba(168, 62, 54, 0.34);
-  --memo-pad-x: 36px;
-  --memo-pad-y: 38px;
+.memo-card.memo-tpl-calendar .memo-cal-monyr {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  margin-top: 8px;
+  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
 }
-.memo-card.memo-tpl-poem-vertical .memo-deco-layer {
-  inset: 14px;
-  border: 2px solid var(--memo-rule);
-  outline: 1px solid var(--memo-rule);
-  outline-offset: 4px;
+.memo-card.memo-tpl-calendar .memo-cal-week {
+  font-size: 12px;
+  color: var(--memo-sub);
+  letter-spacing: 0.16em;
+  margin-top: 5px;
 }
-`
-    },
-    {
-      id: 'tide-silhouette',
-      name: '潮汐剪影',
-      category: 'card',
-      categoryLabel: '简约书摘卡',
-      defaultPaper: 'dark',
-      previewColors: ['#1b2224', '#e0e0d6', '#8cdecd'],
-      css: `
-.memo-card.memo-tpl-tide-silhouette {
-  --memo-bg: #1b2224;
-  --memo-ink: #e0e0d6;
-  --memo-muted: #8ea0a3;
-  --memo-accent: #8cdecd;
-  --memo-quote: #9cead9;
-  --memo-rule: rgba(140, 222, 205, 0.22);
-  --memo-radius: 12px;
-  --memo-pad-x: 38px;
-  --memo-pad-y: 44px;
+.memo-card.memo-tpl-calendar .memo-cal-line {
+  width: 34px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.35;
+  margin-top: 14px;
 }
-.memo-card.memo-tpl-tide-silhouette .memo-deco-layer {
-  background:
-    radial-gradient(circle at 85% 15%, rgba(140, 222, 205, 0.16), transparent 48%),
-    radial-gradient(circle at 12% 92%, rgba(84, 152, 168, 0.18), transparent 52%);
+.memo-card.memo-tpl-calendar .memo-body {
+  margin-bottom: 24px;
 }
-.memo-card.memo-tpl-tide-silhouette .memo-title {
-  color: var(--memo-accent);
+.memo-card.memo-tpl-calendar .memo-source-block {
+  display: block;
+  text-align: center;
+  font-size: 13px;
+  color: var(--memo-sub);
+  letter-spacing: 0.08em;
+  line-height: 1.85;
 }
-`
-    },
-    {
-      id: 'minimal-polaroid',
-      name: '拍立得相纸',
-      category: 'card',
-      categoryLabel: '简约书摘卡',
-      defaultPaper: 'none',
-      previewColors: ['#fefefe', '#2e2e2e', '#6f7d8c'],
-      css: `
-.memo-card.memo-tpl-minimal-polaroid {
-  --memo-bg: #fefefe;
-  --memo-ink: #2e2e2e;
-  --memo-muted: #868e96;
-  --memo-accent: #6f7d8c;
-  --memo-quote: #526478;
-  --memo-rule: rgba(0, 0, 0, 0.08);
-  --memo-radius: 4px;
-  --memo-pad-x: 24px;
-  --memo-pad-y: 24px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
-}
-.memo-card.memo-tpl-minimal-polaroid .memo-body {
-  background: #f5f3ef;
-  padding: 28px 24px;
-  border-radius: 2px;
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.06);
-}
-.memo-card.memo-tpl-minimal-polaroid .memo-footer {
-  border-top: 0;
-  padding-top: 22px;
-  padding-bottom: 10px;
+.memo-card.memo-tpl-calendar .memo-watermark {
+  text-align: center;
 }
 `
     }
-  ];
-
-  const TEMPLATE_CATEGORIES = [
-    { id: 'paper', label: '纸页与书籍' },
-    { id: 'card', label: '简约书摘卡' }
   ];
 
   function getTemplateById(id) {
@@ -561,7 +455,6 @@
 
   Memo.templates = {
     BUILTIN_TEMPLATES,
-    TEMPLATE_CATEGORIES,
     getTemplateById,
     getAllTemplatesCss
   };
