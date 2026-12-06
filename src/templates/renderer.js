@@ -32,7 +32,7 @@
     const usableW = Math.max(200, (settings.cardWidth || 380) - 68);
     const fontSize = Math.max(12, settings.fontSize || 18);
     const charsPerLine = Math.max(10, Math.floor(usableW / (fontSize * (1 + (settings.letterSpacing || 0.04)))));
-    const linePx = fontSize * (settings.lineHeight || 1.95);
+    const linePx = fontSize * (settings.lineHeight || 1.9);
     const usableH = Math.max(220, (settings.pageHeight || 540) - 180);
     const linesPerPage = Math.max(5, Math.floor(usableH / linePx));
     const budget = Math.max(60, Math.floor(charsPerLine * linesPerPage * 0.88));
@@ -56,21 +56,25 @@
     return pages.length ? pages : [entries];
   }
 
-  function buildCardInlineVars(settings) {
-    const pal = Memo.store.resolvePalette(settings);
+  function buildCardInlineVars(settings, tpl) {
     const bodyFont = resolveFontStack(settings.fontBody, settings.fontLatin);
     const vars = [
-      `--memo-bg:${pal.bg}`,
-      `--memo-fg:${pal.fg}`,
-      `--memo-sub:${pal.sub}`,
-      `--memo-accent:${pal.accent}`,
       `--memo-font-body:${bodyFont}`,
       `--memo-font-size:${settings.fontSize || 18}px`,
-      `--memo-line-height:${settings.lineHeight || 1.95}`,
+      `--memo-line-height:${settings.lineHeight || 1.9}`,
       `--memo-letter-spacing:${settings.letterSpacing ?? 0.04}em`,
       `--memo-card-width:${settings.cardWidth || 380}px`,
       `--memo-paper-opacity:${((settings.paperStrength ?? 22) / 100).toFixed(2)}`
     ];
+
+    if (settings.blindBoxActive && settings.blindBoxMood) {
+      const mood = Memo.templates.BLINDBOX_MOODS.find((m) => m.id === settings.blindBoxMood) || Memo.templates.BLINDBOX_MOODS[0];
+      vars.push(`--memo-bg:${mood.bg}`, `--memo-fg:${mood.fg}`, `--memo-sub:${mood.sub}`, `--memo-accent:${mood.accent}`);
+    } else if (!tpl.lockColors) {
+      const pal = Memo.store.resolvePalette(settings);
+      vars.push(`--memo-bg:${pal.bg}`, `--memo-fg:${pal.fg}`, `--memo-sub:${pal.sub}`, `--memo-accent:${pal.accent}`);
+    }
+
     if (settings.pageMode === 'paged') {
       vars.push(`min-height:${settings.pageHeight || 540}px`);
     }
@@ -84,21 +88,26 @@
     const terms = collectMaskTerms(settings, draft);
     const chatMeta = getCurrentChatMeta();
 
-    const paperTileUrl = generatePaperTile(settings.paperTexture);
+    const paperTileUrl = tpl.lockColors ? '' : generatePaperTile(settings.paperTexture);
     const paperStyle = paperTileUrl ? ` style="background-image:url('${paperTileUrl}')"` : '';
+
+    const isBlind = Boolean(settings.blindBoxActive);
+    const bbLayout = settings.blindBoxLayout || 'stagger';
+    const bbMood = settings.blindBoxMood || 'cyanotype';
+    const bbLayoutObj = Memo.templates.BLINDBOX_LAYOUTS.find((l) => l.id === bbLayout);
+    const bbMoodObj = Memo.templates.BLINDBOX_MOODS.find((m) => m.id === bbMood);
 
     const cardClasses = [
       'memo-card',
-      `memo-tpl-${tpl.id}`,
+      isBlind ? `memo-blindbox memo-bb-${bbLayout} memo-mood-${bbMood}` : `memo-tpl-${tpl.id}`,
       settings.transparentBg ? 'memo-transparent' : ''
     ].filter(Boolean).join(' ');
 
-    const cardStyle = buildCardInlineVars(settings);
+    const cardStyle = buildCardInlineVars(settings, tpl);
 
     const charAv = settings.showAvatar && settings.avatarSource !== 'none'
       ? (settings.avatarSource === 'user' ? chatMeta.userAvatar : chatMeta.charAvatar)
       : '';
-    const userAv = settings.showAvatar ? chatMeta.userAvatar : '';
 
     const authorHtml = draft.author?.trim() ? applyMaskingToText(draft.author.trim(), terms, settings) : '未命名角色';
     const userHtml = draft.userName?.trim() ? applyMaskingToText(draft.userName.trim(), terms, settings) : '我';
@@ -111,6 +120,7 @@
       : '';
     const cal = parseCalendarInfo(draft.date);
     const filmHoles = Array.from({ length: 12 }, () => '<span class="memo-film-hole"></span>').join('');
+    const totalChars = (draft.entries || []).reduce((acc, e) => acc + (e.text?.length || 0), 0);
 
     return pages.map((pageEntries, idx) => {
       const bodyHtml = pageEntries.length
@@ -120,15 +130,57 @@
               : '';
             return `${divider}<div class="memo-entry" data-entry-id="${escapeHtml(ent.id)}">${renderEntryParagraphsHtml(ent, settings, draft)}</div>`;
           }).join('')
-        : '<div class="memo-entry"><p class="memo-p" style="opacity:0.45">在聊天里划选任意文字，点击「书摘」即可立即生成卡片。</p></div>';
+        : '<div class="memo-entry"><p class="memo-p" style="opacity:0.45">在聊天里划选任意文字，点「书摘」即可生成卡片。</p></div>';
 
       const pageNumHtml = total > 1 ? `<div class="memo-page-num">${toChineseNum(idx + 1)} / ${toChineseNum(total)}</div>` : '';
 
-      return `<article class="${cardClasses}" data-template="${escapeHtml(tpl.id)}" data-page-index="${idx}" style="${cardStyle}">
+      return `<article class="${cardClasses}" data-template="${escapeHtml(isBlind ? 'blindbox' : tpl.id)}" data-page-index="${idx}" style="${cardStyle}">
   <div class="memo-paper-layer"${paperStyle}></div>
+  <div class="memo-fx-layer"></div>
   <div class="memo-inner">
     <div class="memo-film-bar">${filmHoles}</div>
-    <div class="memo-tape-strip"></div>
+
+    <!-- App Topbar (Jinjiang / Kindle / AO3) -->
+    <div class="memo-app-topbar">
+      <span>${tpl.id === 'ao3' ? 'Archive of Our Own' : (bookHtml || authorHtml)}</span>
+      <span>${chapterHtml || dateHtml || (tpl.id === 'ao3' ? 'Works' : '正文')}</span>
+    </div>
+
+    <!-- AO3 Work Meta Box -->
+    <div class="memo-ao3-meta">
+      <div><strong>Author:</strong> ${authorHtml} · <strong>Fandom:</strong> ${bookHtml || 'Original Work'}</div>
+      <div><strong>Words:</strong> ${totalChars} · <strong>Published:</strong> ${dateHtml || '2026'}</div>
+    </div>
+
+    <!-- Book / Mail Header -->
+    <div class="memo-book-header">
+      <span>${bookHtml || authorHtml}</span>
+      <span>${chapterHtml || dateHtml}</span>
+    </div>
+
+    <!-- Blind Box Badge -->
+    <div class="memo-blind-badge">${escapeHtml((bbLayoutObj?.name || '') + ' · ' + (bbMoodObj?.name || ''))}</div>
+
+    <!-- QQ Music Header -->
+    <div class="memo-music-head">
+      ${charAv ? `<img class="memo-music-cover" src="${escapeHtml(charAv)}" crossorigin="anonymous" alt="" />` : ''}
+      <div>
+        <div class="memo-music-title">${bookHtml || '此刻独白'}</div>
+        <div class="memo-music-artist">${authorHtml}</div>
+      </div>
+    </div>
+
+    <!-- Social Header (XHS / Moments / Weibo / X) -->
+    <div class="memo-social-head">
+      <div class="memo-social-user">
+        ${charAv ? `<img class="memo-avatar-img" src="${escapeHtml(charAv)}" crossorigin="anonymous" alt="" />` : ''}
+        <div>
+          <div class="memo-social-name">${authorHtml}</div>
+          <div class="memo-social-sub">${dateHtml || '刚刚'}</div>
+        </div>
+      </div>
+      <span class="memo-social-follow">${tpl.id === 'xpost' ? 'Follow' : '+ 关注'}</span>
+    </div>
 
     <!-- Classic Head -->
     <div class="memo-classic-head">
@@ -147,23 +199,6 @@
       <div class="memo-portrait-line"></div>
     </div>
 
-    <!-- Landscape Dual-Avatar Head -->
-    <div class="memo-dual-avatars">
-      <div class="memo-dual-imgs">
-        ${charAv ? `<img class="memo-dual-img" src="${escapeHtml(charAv)}" crossorigin="anonymous" alt="" />` : ''}
-        ${userAv ? `<img class="memo-dual-img" src="${escapeHtml(userAv)}" crossorigin="anonymous" alt="" />` : ''}
-      </div>
-      <div class="memo-dual-names">${authorHtml}<span class="memo-dual-x">×</span>${userHtml}</div>
-      ${dateHtml ? `<div class="memo-dual-date">${dateHtml}</div>` : ''}
-      <div class="memo-dual-line"></div>
-    </div>
-
-    <!-- Jinshu Head -->
-    <div class="memo-jinshu-head">
-      <div class="memo-jinshu-vtitle">${bookHtml || authorHtml}</div>
-      <div class="memo-jinshu-vauthor">${bookHtml ? authorHtml : (dateHtml || '书摘')}</div>
-    </div>
-
     <!-- Calendar Head -->
     <div class="memo-cal-block">
       <div class="memo-cal-day">${cal.day}</div>
@@ -172,23 +207,32 @@
       <div class="memo-cal-line"></div>
     </div>
 
-    <!-- Main Layout (handles Mixtape left rail & Verse vertical rail cleanly) -->
+    <!-- Main Body -->
     <div class="memo-main-layout">
-      <div class="memo-mixtape-side">
-        <div class="memo-mt-track">NO.${String(idx + 1).padStart(2, '0')}</div>
-        <div class="memo-mt-side">SIDE A · 90M</div>
-        <div>${authorHtml}</div>
-        ${bookHtml ? `<div>${bookHtml}</div>` : ''}
-        ${dateHtml ? `<div>${dateHtml}</div>` : ''}
-      </div>
-
       <main class="memo-body">${bodyHtml}</main>
+    </div>
 
-      <div class="memo-verse-side">
-        <span class="memo-verse-author">${authorHtml}</span>
-        ${bookHtml ? `<span>${bookHtml}</span>` : ''}
-        ${dateHtml ? `<span>${dateHtml}</span>` : ''}
-      </div>
+    <!-- Social Tags & Actions -->
+    <div class="memo-social-tags">
+      <span>#${bookHtml || authorHtml}</span>
+      <span>#书摘记录</span>
+    </div>
+    <div class="memo-social-actions">
+      <span>♡ 284</span>
+      <span>☆ 96</span>
+      <span>💬 42</span>
+    </div>
+
+    <!-- Moments Comments -->
+    <div class="memo-moments-comments">
+      <div class="memo-moments-like">♡ ${userHtml}，${authorHtml}</div>
+    </div>
+
+    <!-- QQ Music Progress Bar -->
+    <div class="memo-music-bar">
+      <span>02:14</span>
+      <div class="memo-music-track"><div class="memo-music-fill"></div></div>
+      <span>04:08</span>
     </div>
 
     <!-- Source / Attribution Block -->
@@ -197,7 +241,12 @@
       <div class="memo-source-author">${authorHtml}${dateHtml ? ' · ' + dateHtml : ''}</div>
     </div>
 
-    <div class="memo-tape-strip is-bottom"></div>
+    <!-- App Bottom Bar (Jinjiang / Kindle) -->
+    <div class="memo-app-bottombar">
+      <span>${tpl.id === 'kindle' ? '本章剩余 3 分钟' : '已读 68%'}</span>
+      <span>${dateHtml || '68%'}</span>
+    </div>
+
     ${pageNumHtml}
     ${watermarkHtml ? `<div class="memo-watermark">${watermarkHtml}</div>` : ''}
     <div class="memo-film-bar">${filmHoles}</div>

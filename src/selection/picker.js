@@ -136,21 +136,17 @@
     bubbleShadow.addEventListener('pointerdown', (e) => e.stopPropagation());
     bubbleShadow.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // Direct open card with this selection
+    // Direct open card with ONLY this selection (never polluted by stale previous drafts!)
     bubbleShadow.getElementById('btn-card').addEventListener('click', (e) => {
       e.stopPropagation();
       if (!currentSelectionText) { hideBubble(); return; }
       const sourceChar = currentSourceMes?.querySelector('.name_text')?.textContent?.trim() || '';
       const mesId = currentSourceMes?.getAttribute('mesid') || null;
-      // If basket already has items, append; otherwise set as clean single excerpt
-      if (Memo.store.getDraft().entries.length > 0) {
-        Memo.store.addEntry(currentSelectionText, { sourceChar, mesId });
-      } else {
-        Memo.store.setSingleEntry(currentSelectionText, { sourceChar, mesId });
-      }
+      Memo.store.setSingleEntry(currentSelectionText, { sourceChar, mesId });
       clearStartAnchor();
       try { doc.getSelection()?.removeAllRanges(); } catch (_) {}
       hideBubble();
+      syncBasketPill();
       Memo.editor.open();
     });
 

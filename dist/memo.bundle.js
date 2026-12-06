@@ -1,12 +1,12 @@
 /*!
- * Memo 书摘 v0.2.0 (f1f95e73e6bc)
+ * Memo 书摘 v0.3.0 (72f13fa01425)
  * Repo: https://github.com/cone97218-alt/memo
  * Unified HTML+CSS Architecture · Mobile-First · SillyTavern Tavern Helper
  */
 (function () {
   'use strict';
-  const BUILD_VERSION = "0.2.0";
-  const BUILD_HASH = "f1f95e73e6bc";
+  const BUILD_VERSION = "0.3.0";
+  const BUILD_HASH = "72f13fa01425";
   const Memo = Object.create(null);
   Memo.VERSION = BUILD_VERSION;
   Memo.BUILD_HASH = BUILD_HASH;
@@ -196,7 +196,10 @@
   ];
 
   const DEFAULT_SETTINGS = {
-    templateId: 'classic',
+    templateId: 'jinjiang',
+    blindBoxActive: false,
+    blindBoxLayout: 'stagger',
+    blindBoxMood: 'cyanotype',
     colorId: 'paper-warm',
     customBg: '#f4efe6',
     customFg: '#33302b',
@@ -1051,7 +1054,8 @@
 
   /* ===== src/templates/base-css.js ===== */
   {
-  // Unified high-craft base CSS shared by ALL built-in & future imported .memo-card templates
+  // Unified high-craft base CSS shared by ALL built-in & imported .memo-card templates
+  // Uses explicit !important on font-family to defeat SillyTavern global font overrides!
   const CARD_BASE_CSS = `
 .memo-card {
   --memo-bg: #f4efe6;
@@ -1060,7 +1064,7 @@
   --memo-accent: #9e5d3b;
   --memo-font-body: "Noto Serif SC", "Songti SC", serif;
   --memo-font-size: 18px;
-  --memo-line-height: 1.95;
+  --memo-line-height: 1.9;
   --memo-letter-spacing: 0.04em;
   --memo-card-width: 380px;
   --memo-paper-opacity: 0.22;
@@ -1069,11 +1073,11 @@
   box-sizing: border-box;
   width: var(--memo-card-width);
   max-width: 100%;
-  min-height: 400px;
+  min-height: 360px;
   background-color: var(--memo-bg);
   color: var(--memo-fg);
-  font-family: var(--memo-font-body);
-  border-radius: 10px;
+  font-family: var(--memo-font-body) !important;
+  border-radius: 12px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -1086,6 +1090,20 @@
 
 .memo-card *, .memo-card *::before, .memo-card *::after {
   box-sizing: border-box;
+}
+
+/* Force user-chosen font to override ST global font themes */
+.memo-card .memo-body,
+.memo-card .memo-entry,
+.memo-card .memo-p,
+.memo-card .memo-quote,
+.memo-card .memo-italic,
+.memo-card .memo-strike,
+.memo-card .memo-mark,
+.memo-card .memo-classic-name,
+.memo-card .memo-portrait-name,
+.memo-card .memo-source-block {
+  font-family: var(--memo-font-body) !important;
 }
 
 .memo-card.memo-transparent {
@@ -1106,13 +1124,20 @@
   z-index: 0;
 }
 
+.memo-fx-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
 .memo-inner {
   position: relative;
   z-index: 2;
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  padding: 36px 32px 28px;
+  padding: 34px 30px 26px;
 }
 
 /* Shared body typography */
@@ -1128,7 +1153,7 @@
 }
 
 .memo-p {
-  margin: 0 0 0.65em 0;
+  margin: 0 0 0.68em 0;
   text-indent: 2em;
 }
 
@@ -1194,8 +1219,8 @@
 
 /* Shared reusable elements */
 .memo-avatar-img {
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   object-fit: cover;
   display: block;
@@ -1208,7 +1233,7 @@
   color: var(--memo-sub);
   opacity: 0.58;
   letter-spacing: 0.14em;
-  margin-top: 22px;
+  margin-top: 20px;
 }
 
 .memo-page-num {
@@ -1219,17 +1244,26 @@
   margin-top: 10px;
 }
 
-/* Hide optional structural slots by default; templates turn on what they need */
+/* Optional structural slots hidden by default; each template turns on only what it needs */
 .memo-film-bar,
 .memo-tape-strip,
 .memo-cal-block,
-.memo-dual-avatars,
 .memo-portrait-head,
-.memo-jinshu-head,
 .memo-mixtape-side,
 .memo-verse-side,
 .memo-classic-head,
-.memo-source-block {
+.memo-source-block,
+.memo-app-topbar,
+.memo-app-bottombar,
+.memo-ao3-meta,
+.memo-music-head,
+.memo-music-bar,
+.memo-social-head,
+.memo-social-tags,
+.memo-social-actions,
+.memo-moments-comments,
+.memo-book-header,
+.memo-blind-badge {
   display: none;
 }
 `;
@@ -1240,465 +1274,580 @@
 
   /* ===== src/templates/builtin-templates.js ===== */
   {
-  // 8 truly distinct, museum-grade architectural templates on unified .memo-card CSS
+  // 16 Distinctive Templates across 3 Categories + Dynamic Blind Box Engine (all unified on .memo-card)
+  const TEMPLATE_CATEGORIES = [
+    { id: 'app', label: '拟真阅读与社区' },
+    { id: 'paper', label: '纸页与手账' },
+    { id: 'card', label: '经典书摘卡' }
+  ];
+
   const BUILTIN_TEMPLATES = [
-    /* 1. 经典 (Classic) */
+    /* ================= 1. 拟真阅读与社区 (8) ================= */
+    {
+      id: 'jinjiang',
+      name: '晋江阅读',
+      category: 'app',
+      lockColors: true,
+      css: `
+.memo-card.memo-tpl-jinjiang {
+  --memo-bg: #e7f4ec;
+  --memo-fg: #1b2620;
+  --memo-sub: #5c7a6b;
+  --memo-accent: #188a68;
+  border-radius: 14px;
+}
+.memo-card.memo-tpl-jinjiang .memo-inner { padding: 0; }
+.memo-card.memo-tpl-jinjiang .memo-app-topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 13px 20px; font-size: 12px; color: #3f6b56;
+  border-bottom: 1px solid rgba(24, 138, 104, 0.14);
+  background: rgba(24, 138, 104, 0.05);
+}
+.memo-card.memo-tpl-jinjiang .memo-main-layout { padding: 24px 24px 20px; }
+.memo-card.memo-tpl-jinjiang .memo-p { text-indent: 2em; }
+.memo-card.memo-tpl-jinjiang .memo-app-bottombar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 11px 20px; font-size: 11px; color: #5c7a6b;
+  border-top: 1px solid rgba(24, 138, 104, 0.12);
+}
+.memo-card.memo-tpl-jinjiang .memo-watermark { display: none; }
+`
+    },
+    {
+      id: 'kindle',
+      name: 'Kindle',
+      category: 'app',
+      lockColors: true,
+      css: `
+.memo-card.memo-tpl-kindle {
+  --memo-bg: #ebe7df;
+  --memo-fg: #181816;
+  --memo-sub: #615e57;
+  --memo-accent: #2c2b28;
+  border-radius: 18px;
+  border: 10px solid #1d1d1f;
+}
+.memo-card.memo-tpl-kindle .memo-inner { padding: 20px 26px 18px; }
+.memo-card.memo-tpl-kindle .memo-app-topbar {
+  display: flex; justify-content: space-between; font-size: 11px;
+  color: #615e57; letter-spacing: 0.06em; margin-bottom: 18px;
+  padding-bottom: 8px; border-bottom: 1px solid rgba(0,0,0,0.08);
+}
+.memo-card.memo-tpl-kindle .memo-app-bottombar {
+  display: flex; justify-content: space-between; font-size: 11px;
+  color: #615e57; margin-top: 22px; padding-top: 10px;
+  border-top: 1px solid rgba(0,0,0,0.08);
+}
+.memo-card.memo-tpl-kindle .memo-watermark { display: none; }
+`
+    },
+    {
+      id: 'ao3',
+      name: 'AO3 网页',
+      category: 'app',
+      lockColors: true,
+      css: `
+.memo-card.memo-tpl-ao3 {
+  --memo-bg: #ffffff;
+  --memo-fg: #2a2a2a;
+  --memo-sub: #666666;
+  --memo-accent: #990000;
+  border-radius: 8px;
+}
+.memo-card.memo-tpl-ao3 .memo-inner { padding: 0; }
+.memo-card.memo-tpl-ao3 .memo-app-topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  background: #990000; color: #fff; padding: 11px 18px;
+  font-family: Georgia, serif !important; font-size: 14px; font-weight: 700;
+}
+.memo-card.memo-tpl-ao3 .memo-ao3-meta {
+  display: block; margin: 14px 18px 4px; padding: 10px 12px;
+  background: #f5f5f5; border: 1px solid #dddddd; border-radius: 3px;
+  font-size: 11.5px; color: #444; line-height: 1.65;
+}
+.memo-card.memo-tpl-ao3 .memo-main-layout { padding: 16px 22px 24px; }
+.memo-card.memo-tpl-ao3 .memo-p { text-indent: 0; margin-bottom: 0.9em; }
+.memo-card.memo-tpl-ao3 .memo-watermark { padding: 0 22px 16px; margin-top: 0; text-align: right; }
+`
+    },
+    {
+      id: 'qqmusic',
+      name: 'QQ 音乐',
+      category: 'app',
+      lockColors: true,
+      css: `
+.memo-card.memo-tpl-qqmusic {
+  --memo-bg: #102520;
+  --memo-fg: #e6f2ec;
+  --memo-sub: #8db3a4;
+  --memo-accent: #4fe49c;
+  background: linear-gradient(160deg, #17382f 0%, #0d1d1a 55%, #091211 100%) !important;
+  border-radius: 18px;
+}
+.memo-card.memo-tpl-qqmusic .memo-inner { padding: 26px 26px 22px; }
+.memo-card.memo-tpl-qqmusic .memo-music-head {
+  display: flex; align-items: center; gap: 14px; margin-bottom: 24px;
+}
+.memo-card.memo-tpl-qqmusic .memo-music-cover {
+  width: 56px; height: 56px; border-radius: 10px; object-fit: cover;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.45); flex: 0 0 auto;
+}
+.memo-card.memo-tpl-qqmusic .memo-music-title {
+  font-size: 16px; font-weight: 700; color: #fff;
+}
+.memo-card.memo-tpl-qqmusic .memo-music-artist {
+  font-size: 12px; color: #8db3a4; margin-top: 3px;
+}
+.memo-card.memo-tpl-qqmusic .memo-p {
+  text-indent: 0; color: rgba(230, 242, 236, 0.88);
+}
+.memo-card.memo-tpl-qqmusic .memo-p:first-child {
+  color: #5bf0a8; font-weight: 600;
+}
+.memo-card.memo-tpl-qqmusic .memo-music-bar {
+  display: flex; align-items: center; gap: 10px; margin-top: 26px;
+  font-size: 11px; color: #8db3a4;
+}
+.memo-card.memo-tpl-qqmusic .memo-music-track {
+  flex: 1; height: 3px; background: rgba(255,255,255,0.18); border-radius: 99px; overflow: hidden;
+}
+.memo-card.memo-tpl-qqmusic .memo-music-fill {
+  width: 62%; height: 100%; background: #4fe49c;
+}
+.memo-card.memo-tpl-qqmusic .memo-watermark { text-align: right; color: #6f9486; }
+`
+    },
+    {
+      id: 'xiaohongshu',
+      name: '小红书',
+      category: 'app',
+      lockColors: true,
+      css: `
+.memo-card.memo-tpl-xiaohongshu {
+  --memo-bg: #ffffff;
+  --memo-fg: #262626;
+  --memo-sub: #8c8c8c;
+  --memo-accent: #ff2442;
+  border-radius: 16px;
+}
+.memo-card.memo-tpl-xiaohongshu .memo-inner { padding: 22px 22px 18px; }
+.memo-card.memo-tpl-xiaohongshu .memo-social-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 16px;
+}
+.memo-card.memo-tpl-xiaohongshu .memo-social-user {
+  display: flex; align-items: center; gap: 10px;
+}
+.memo-card.memo-tpl-xiaohongshu .memo-social-name {
+  font-size: 14px; font-weight: 600; color: #222;
+}
+.memo-card.memo-tpl-xiaohongshu .memo-social-sub {
+  font-size: 11px; color: #999;
+}
+.memo-card.memo-tpl-xiaohongshu .memo-social-follow {
+  font-size: 11px; font-weight: 600; color: #ff2442;
+  border: 1px solid #ff2442; padding: 3px 11px; border-radius: 999px;
+}
+.memo-card.memo-tpl-xiaohongshu .memo-p { text-indent: 0; }
+.memo-card.memo-tpl-xiaohongshu .memo-social-tags {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px;
+  font-size: 12.5px; color: #31506a;
+}
+.memo-card.memo-tpl-xiaohongshu .memo-social-actions {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 18px; padding-top: 12px; border-top: 1px solid #f0f0f0;
+  font-size: 12px; color: #666;
+}
+.memo-card.memo-tpl-xiaohongshu .memo-watermark { display: none; }
+`
+    },
+    {
+      id: 'moments',
+      name: '朋友圈',
+      category: 'app',
+      lockColors: true,
+      css: `
+.memo-card.memo-tpl-moments {
+  --memo-bg: #ffffff;
+  --memo-fg: #191919;
+  --memo-sub: #888888;
+  --memo-accent: #576b95;
+  border-radius: 12px;
+}
+.memo-card.memo-tpl-moments .memo-inner { padding: 24px 22px 20px; }
+.memo-card.memo-tpl-moments .memo-social-head {
+  display: flex; align-items: center; gap: 11px; margin-bottom: 12px;
+}
+.memo-card.memo-tpl-moments .memo-avatar-img { border-radius: 6px; width: 40px; height: 40px; }
+.memo-card.memo-tpl-moments .memo-social-name { font-size: 15px; font-weight: 600; color: #576b95; }
+.memo-card.memo-tpl-moments .memo-social-sub { font-size: 11px; color: #999; margin-top: 2px; }
+.memo-card.memo-tpl-moments .memo-social-follow { display: none; }
+.memo-card.memo-tpl-moments .memo-p { text-indent: 0; }
+.memo-card.memo-tpl-moments .memo-moments-comments {
+  display: block; margin-top: 16px; padding: 10px 12px;
+  background: #f7f7f7; border-radius: 6px; font-size: 12.5px; color: #333; line-height: 1.7;
+}
+.memo-card.memo-tpl-moments .memo-moments-like {
+  color: #576b95; font-weight: 500;
+}
+.memo-card.memo-tpl-moments .memo-watermark { display: none; }
+`
+    },
+    {
+      id: 'weibo',
+      name: '微博',
+      category: 'app',
+      lockColors: true,
+      css: `
+.memo-card.memo-tpl-weibo {
+  --memo-bg: #ffffff;
+  --memo-fg: #242424;
+  --memo-sub: #939393;
+  --memo-accent: #ff8200;
+  border-radius: 14px;
+}
+.memo-card.memo-tpl-weibo .memo-inner { padding: 22px 22px 16px; }
+.memo-card.memo-tpl-weibo .memo-social-head {
+  display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
+}
+.memo-card.memo-tpl-weibo .memo-social-user { display: flex; align-items: center; gap: 10px; }
+.memo-card.memo-tpl-weibo .memo-social-name { font-size: 15px; font-weight: 600; color: #ff8200; }
+.memo-card.memo-tpl-weibo .memo-social-sub { font-size: 11px; color: #939393; margin-top: 2px; }
+.memo-card.memo-tpl-weibo .memo-social-follow {
+  font-size: 11px; color: #ff8200; border: 1px solid #ff8200;
+  padding: 3px 10px; border-radius: 999px;
+}
+.memo-card.memo-tpl-weibo .memo-p { text-indent: 0; }
+.memo-card.memo-tpl-weibo .memo-social-actions {
+  display: flex; align-items: center; justify-content: space-around;
+  margin-top: 18px; padding-top: 12px; border-top: 1px solid #f2f2f2;
+  font-size: 12px; color: #666;
+}
+.memo-card.memo-tpl-weibo .memo-watermark { display: none; }
+`
+    },
+    {
+      id: 'xpost',
+      name: 'X · 纯黑',
+      category: 'app',
+      lockColors: true,
+      css: `
+.memo-card.memo-tpl-xpost {
+  --memo-bg: #000000;
+  --memo-fg: #f1f3f5;
+  --memo-sub: #71767b;
+  --memo-accent: #1d9bf0;
+  border-radius: 16px;
+  border: 1px solid #2f3336;
+}
+.memo-card.memo-tpl-xpost .memo-inner { padding: 22px 22px 18px; }
+.memo-card.memo-tpl-xpost .memo-social-head {
+  display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
+}
+.memo-card.memo-tpl-xpost .memo-social-user { display: flex; align-items: center; gap: 10px; }
+.memo-card.memo-tpl-xpost .memo-social-name { font-size: 15px; font-weight: 700; color: #e7e9ea; }
+.memo-card.memo-tpl-xpost .memo-social-sub { font-size: 12px; color: #71767b; }
+.memo-card.memo-tpl-xpost .memo-social-follow {
+  font-size: 12px; font-weight: 700; background: #eff3f4; color: #0f1419;
+  padding: 4px 13px; border-radius: 999px;
+}
+.memo-card.memo-tpl-xpost .memo-p { text-indent: 0; color: #e7e9ea; }
+.memo-card.memo-tpl-xpost .memo-social-actions {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 18px; padding-top: 12px; border-top: 1px solid #2f3336;
+  font-size: 12px; color: #71767b;
+}
+.memo-card.memo-tpl-xpost .memo-watermark { display: none; }
+`
+    },
+
+    /* ================= 2. 纸页与手账 (4) ================= */
+    {
+      id: 'fold-mail',
+      name: '折痕来信',
+      category: 'paper',
+      css: `
+.memo-card.memo-tpl-fold-mail .memo-inner { padding: 40px 34px 32px; }
+.memo-card.memo-tpl-fold-mail .memo-fx-layer {
+  background:
+    linear-gradient(180deg, transparent 32.5%, rgba(0,0,0,0.055) 33.2%, rgba(255,255,255,0.45) 33.9%, transparent 35.5%),
+    linear-gradient(180deg, transparent 66%, rgba(0,0,0,0.055) 66.7%, rgba(255,255,255,0.45) 67.4%, transparent 69%);
+}
+.memo-card.memo-tpl-fold-mail .memo-book-header {
+  display: flex; justify-content: flex-end; font-size: 12px; font-style: italic;
+  color: var(--memo-sub); margin-bottom: 20px;
+}
+.memo-card.memo-tpl-fold-mail .memo-source-block {
+  display: block; margin-top: 26px; padding-top: 14px;
+  border-top: 1px dashed rgba(127,127,127,0.32); text-align: right;
+  font-size: 13px; color: var(--memo-sub);
+}
+`
+    },
+    {
+      id: 'mountain-mail',
+      name: '山印信笺',
+      category: 'paper',
+      css: `
+.memo-card.memo-tpl-mountain-mail .memo-inner { padding: 44px 36px 34px; }
+.memo-card.memo-tpl-mountain-mail .memo-fx-layer {
+  background: radial-gradient(ellipse 95% 36% at 50% 106%, rgba(110, 128, 134, 0.18), transparent 72%);
+}
+.memo-card.memo-tpl-mountain-mail .memo-inner::after {
+  content: "拾";
+  position: absolute; top: 22px; right: 24px;
+  width: 24px; height: 24px; line-height: 21px; text-align: center;
+  border: 1.5px solid #b5453a; color: #b5453a; font-size: 12px; border-radius: 3px; opacity: 0.78;
+}
+.memo-card.memo-tpl-mountain-mail .memo-source-block {
+  display: block; margin-top: 28px; font-size: 13px; color: var(--memo-sub); text-align: right;
+}
+`
+    },
+    {
+      id: 'letter-lined',
+      name: '横线手札',
+      category: 'paper',
+      css: `
+.memo-card.memo-tpl-letter-lined .memo-inner { padding: 36px 30px 28px 44px; }
+.memo-card.memo-tpl-letter-lined .memo-fx-layer {
+  border-left: 1.5px solid rgba(176, 86, 72, 0.34);
+  left: 26px;
+}
+.memo-card.memo-tpl-letter-lined .memo-body {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(1.9em - 1px),
+    rgba(127, 127, 127, 0.16) calc(1.9em - 1px),
+    rgba(127, 127, 127, 0.16) 1.9em
+  );
+  background-position: 0 0.25em;
+}
+.memo-card.memo-tpl-letter-lined .memo-source-block {
+  display: block; margin-top: 24px; font-size: 12.5px; color: var(--memo-sub); text-align: right;
+}
+`
+    },
+    {
+      id: 'book-page',
+      name: '出版书页',
+      category: 'paper',
+      css: `
+.memo-card.memo-tpl-book-page .memo-fx-layer {
+  background: linear-gradient(90deg, rgba(0,0,0,0.09) 0%, rgba(0,0,0,0.02) 5%, transparent 12%);
+}
+.memo-card.memo-tpl-book-page .memo-inner { padding: 32px 34px 28px 42px; }
+.memo-card.memo-tpl-book-page .memo-book-header {
+  display: flex; justify-content: space-between; font-size: 11px;
+  color: var(--memo-sub); letter-spacing: 0.12em;
+  padding-bottom: 8px; margin-bottom: 22px;
+  border-bottom: 1px solid rgba(127,127,127,0.24);
+}
+.memo-card.memo-tpl-book-page .memo-source-block {
+  display: block; margin-top: 26px; text-align: center; font-size: 12px; color: var(--memo-sub);
+}
+.memo-card.memo-tpl-book-page .memo-watermark { text-align: center; }
+`
+    },
+
+    /* ================= 3. 经典书摘卡 (4) ================= */
     {
       id: 'classic',
       name: '经典',
+      category: 'card',
       css: `
 .memo-card.memo-tpl-classic .memo-classic-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 26px;
+  display: flex; align-items: center; gap: 12px; margin-bottom: 24px;
 }
-.memo-card.memo-tpl-classic .memo-classic-name {
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  line-height: 1.3;
-}
-.memo-card.memo-tpl-classic .memo-classic-date {
-  font-size: 12px;
-  color: var(--memo-sub);
-  margin-top: 3px;
-  letter-spacing: 0.05em;
-}
-.memo-card.memo-tpl-classic .memo-body {
-  margin-bottom: 26px;
-}
+.memo-card.memo-tpl-classic .memo-classic-name { font-size: 16px; font-weight: 600; }
+.memo-card.memo-tpl-classic .memo-classic-date { font-size: 12px; color: var(--memo-sub); margin-top: 3px; }
 .memo-card.memo-tpl-classic .memo-source-block {
-  display: block;
-  font-size: 13px;
-  color: var(--memo-sub);
-  line-height: 1.8;
-  letter-spacing: 0.08em;
+  display: block; margin-top: 24px; font-size: 13px; color: var(--memo-sub); line-height: 1.8;
 }
 .memo-card.memo-tpl-classic .memo-source-title::before { content: "／ "; }
-.memo-card.memo-tpl-classic .memo-source-author { padding-left: 1.3em; margin-top: 2px; }
 `
     },
-
-    /* 2. 人像 (Portrait) */
     {
       id: 'portrait',
       name: '人像',
+      category: 'card',
       css: `
-.memo-card.memo-tpl-portrait .memo-inner {
-  padding: 38px 30px 28px;
-  text-align: center;
-}
-.memo-card.memo-tpl-portrait .memo-portrait-head {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
+.memo-card.memo-tpl-portrait .memo-inner { padding: 36px 28px 26px; text-align: center; }
+.memo-card.memo-tpl-portrait .memo-portrait-head { display: flex; flex-direction: column; align-items: center; }
 .memo-card.memo-tpl-portrait .memo-portrait-avatar {
-  width: 82px;
-  height: 82px;
-  border-radius: 50%;
-  object-fit: cover;
-  margin-bottom: 14px;
-  box-shadow: 0 0 0 4px rgba(127, 127, 127, 0.14);
+  width: 80px; height: 80px; border-radius: 50%; object-fit: cover;
+  margin-bottom: 12px; box-shadow: 0 0 0 4px rgba(127,127,127,0.14);
 }
-.memo-card.memo-tpl-portrait .memo-portrait-name {
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-}
-.memo-card.memo-tpl-portrait .memo-portrait-date {
-  font-size: 12px;
-  color: var(--memo-sub);
-  margin-top: 4px;
-  letter-spacing: 0.06em;
-}
+.memo-card.memo-tpl-portrait .memo-portrait-name { font-size: 19px; font-weight: 600; }
+.memo-card.memo-tpl-portrait .memo-portrait-date { font-size: 12px; color: var(--memo-sub); margin-top: 4px; }
 .memo-card.memo-tpl-portrait .memo-portrait-line {
-  width: 36px;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.35;
-  margin: 18px auto 22px;
+  width: 34px; height: 1px; background: currentColor; opacity: 0.35; margin: 16px auto 20px;
 }
-.memo-card.memo-tpl-portrait .memo-body {
-  text-align: left;
-}
+.memo-card.memo-tpl-portrait .memo-body { text-align: left; }
 .memo-card.memo-tpl-portrait .memo-source-block {
-  display: block;
-  margin-top: 26px;
-  font-size: 13px;
-  color: var(--memo-sub);
-  letter-spacing: 0.08em;
-  text-align: center;
+  display: block; margin-top: 24px; font-size: 13px; color: var(--memo-sub); text-align: center;
 }
-.memo-card.memo-tpl-portrait .memo-source-title::before { content: "／ "; }
 .memo-card.memo-tpl-portrait .memo-watermark { text-align: center; }
 `
     },
-
-    /* 3. 双人横幅 (Landscape Dual-Avatar) */
-    {
-      id: 'landscape',
-      name: '双人',
-      css: `
-.memo-card.memo-tpl-landscape .memo-inner {
-  padding: 34px 28px 26px;
-  text-align: center;
-}
-.memo-card.memo-tpl-landscape .memo-dual-avatars {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.memo-card.memo-tpl-landscape .memo-dual-imgs {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-bottom: 14px;
-}
-.memo-card.memo-tpl-landscape .memo-dual-img {
-  width: 68px;
-  height: 68px;
-  border-radius: 50%;
-  object-fit: cover;
-  box-shadow: 0 0 0 3px rgba(127, 127, 127, 0.14);
-}
-.memo-card.memo-tpl-landscape .memo-dual-names {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-}
-.memo-card.memo-tpl-landscape .memo-dual-x {
-  opacity: 0.42;
-  margin: 0 9px;
-  font-weight: 400;
-}
-.memo-card.memo-tpl-landscape .memo-dual-date {
-  font-size: 12px;
-  color: var(--memo-sub);
-  margin-top: 4px;
-}
-.memo-card.memo-tpl-landscape .memo-dual-line {
-  width: 36px;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.35;
-  margin: 16px auto 22px;
-}
-.memo-card.memo-tpl-landscape .memo-body {
-  text-align: left;
-}
-.memo-card.memo-tpl-landscape .memo-source-block {
-  display: block;
-  margin-top: 24px;
-  font-size: 13px;
-  color: var(--memo-sub);
-  text-align: center;
-}
-.memo-card.memo-tpl-landscape .memo-source-title::before { content: "／ "; }
-.memo-card.memo-tpl-landscape .memo-watermark { text-align: center; }
-`
-    },
-
-    /* 4. 磁带 (Mixtape) */
-    {
-      id: 'mixtape',
-      name: '磁带',
-      css: `
-.memo-card.memo-tpl-mixtape .memo-inner {
-  padding: 26px 26px 22px;
-}
-.memo-card.memo-tpl-mixtape .memo-tape-strip {
-  display: block;
-  height: 11px;
-  background: repeating-linear-gradient(90deg, currentColor 0 8px, transparent 8px 14px);
-  opacity: 0.34;
-  margin: 0 -8px 20px;
-}
-.memo-card.memo-tpl-mixtape .memo-tape-strip.is-bottom {
-  margin: 22px -8px 12px;
-}
-.memo-card.memo-tpl-mixtape .memo-main-layout {
-  display: grid;
-  grid-template-columns: 98px 1fr;
-  gap: 16px;
-  flex: 1 1 auto;
-}
-.memo-card.memo-tpl-mixtape .memo-mixtape-side {
-  display: flex;
-  flex-direction: column;
-  font-family: "JetBrains Mono", "SF Mono", ui-monospace, Consolas, monospace;
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  line-height: 1.8;
-  color: var(--memo-sub);
-}
-.memo-card.memo-tpl-mixtape .memo-mt-track {
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--memo-fg);
-  letter-spacing: 0.2em;
-  margin-bottom: 2px;
-}
-.memo-card.memo-tpl-mixtape .memo-mt-side {
-  font-size: 9px;
-  letter-spacing: 0.22em;
-  opacity: 0.72;
-  margin-bottom: 12px;
-}
-.memo-card.memo-tpl-mixtape .memo-body {
-  padding-left: 15px;
-  border-left: 3px solid currentColor;
-}
-.memo-card.memo-tpl-mixtape .memo-p {
-  text-indent: 0;
-}
-.memo-card.memo-tpl-mixtape .memo-watermark {
-  font-family: "JetBrains Mono", ui-monospace, monospace;
-  font-size: 9px;
-  letter-spacing: 0.22em;
-  margin-top: 6px;
-}
-`
-    },
-
-    /* 5. 影帧 (Filmframe) */
     {
       id: 'filmframe',
-      name: '影帧',
+      name: '影帧胶片',
+      category: 'card',
       css: `
-.memo-card.memo-tpl-filmframe {
-  min-height: 440px;
-}
-.memo-card.memo-tpl-filmframe .memo-inner {
-  padding: 0;
-}
+.memo-card.memo-tpl-filmframe { min-height: 420px; }
+.memo-card.memo-tpl-filmframe .memo-inner { padding: 0; }
 .memo-card.memo-tpl-filmframe .memo-film-bar {
-  display: flex;
-  height: 24px;
-  background: #0d0d0e;
-  align-items: center;
-  justify-content: space-around;
-  padding: 0 10px;
-  flex: 0 0 auto;
+  display: flex; height: 24px; background: #0d0d0e;
+  align-items: center; justify-content: space-around; padding: 0 10px;
 }
 .memo-card.memo-tpl-filmframe .memo-film-hole {
-  width: 12px;
-  height: 8px;
-  background: var(--memo-bg);
-  border-radius: 1.5px;
+  width: 12px; height: 8px; background: var(--memo-bg); border-radius: 1.5px;
 }
 .memo-card.memo-tpl-filmframe .memo-main-layout {
-  padding: 38px 30px 24px;
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  padding: 36px 28px 22px; flex: 1; display: flex; flex-direction: column; justify-content: center;
 }
-.memo-card.memo-tpl-filmframe .memo-body {
-  text-align: center;
-  font-style: italic;
-}
-.memo-card.memo-tpl-filmframe .memo-p {
-  text-indent: 0;
-}
+.memo-card.memo-tpl-filmframe .memo-body { text-align: center; font-style: italic; }
+.memo-card.memo-tpl-filmframe .memo-p { text-indent: 0; }
 .memo-card.memo-tpl-filmframe .memo-source-block {
-  display: block;
-  padding: 0 30px 18px;
-  text-align: center;
-  font-size: 12px;
-  color: var(--memo-sub);
-  letter-spacing: 0.16em;
-  line-height: 1.85;
-}
-.memo-card.memo-tpl-filmframe .memo-source-author {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--memo-fg);
-  margin-bottom: 2px;
+  display: block; padding: 0 28px 16px; text-align: center; font-size: 12px; color: var(--memo-sub); letter-spacing: 0.14em;
 }
 .memo-card.memo-tpl-filmframe .memo-watermark {
-  margin-top: 0;
-  background: #0d0d0e;
-  color: rgba(255, 255, 255, 0.82);
-  opacity: 1;
-  font-size: 10px;
-  padding: 8px 18px;
-  letter-spacing: 0.22em;
-  text-align: right;
+  margin-top: 0; background: #0d0d0e; color: rgba(255,255,255,0.82); opacity: 1;
+  font-size: 10px; padding: 8px 16px; letter-spacing: 0.2em; text-align: right;
 }
 `
     },
-
-    /* 6. 诗笺 (Verse - Vertical Writing) */
-    {
-      id: 'verse',
-      name: '诗笺',
-      css: `
-.memo-card.memo-tpl-verse .memo-inner {
-  padding: 32px 26px 22px;
-}
-.memo-card.memo-tpl-verse .memo-main-layout {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 16px;
-  align-items: start;
-  flex: 1 1 auto;
-}
-.memo-card.memo-tpl-verse .memo-body {
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  letter-spacing: 0.16em;
-  max-height: 400px;
-  justify-self: end;
-}
-.memo-card.memo-tpl-verse .memo-p {
-  text-indent: 2em;
-  margin: 0 0 0 12px;
-}
-.memo-card.memo-tpl-verse .memo-verse-side {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  font-size: 12px;
-  letter-spacing: 0.3em;
-  color: var(--memo-sub);
-  border-left: 1px solid currentColor;
-  padding: 6px 6px 6px 14px;
-}
-.memo-card.memo-tpl-verse .memo-verse-author {
-  font-size: 15px;
-  color: var(--memo-fg);
-  font-weight: 600;
-}
-.memo-card.memo-tpl-verse .memo-watermark {
-  margin-top: 22px;
-  border-top: 1px solid rgba(127, 127, 127, 0.28);
-  padding-top: 10px;
-}
-`
-    },
-
-    /* 7. 锦书 (Jinshu) */
-    {
-      id: 'jinshu',
-      name: '锦书',
-      css: `
-.memo-card.memo-tpl-jinshu .memo-inner {
-  padding: 32px 30px 24px;
-}
-.memo-card.memo-tpl-jinshu .memo-jinshu-head {
-  display: flex;
-  gap: 14px;
-  align-items: flex-start;
-  margin-bottom: 26px;
-}
-.memo-card.memo-tpl-jinshu .memo-jinshu-vtitle {
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  font-size: 26px;
-  letter-spacing: 0.36em;
-  line-height: 1.08;
-  font-weight: 600;
-}
-.memo-card.memo-tpl-jinshu .memo-jinshu-vauthor {
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  font-size: 12px;
-  letter-spacing: 0.28em;
-  color: var(--memo-sub);
-  padding-top: 4px;
-}
-.memo-card.memo-tpl-jinshu .memo-body {
-  margin-bottom: 18px;
-}
-.memo-card.memo-tpl-jinshu .memo-source-block {
-  display: block;
-  border-top: 1px solid rgba(127, 127, 127, 0.22);
-  padding-top: 12px;
-  font-size: 12px;
-  color: var(--memo-sub);
-  letter-spacing: 0.08em;
-}
-.memo-card.memo-tpl-jinshu .memo-source-title::before { content: "／ "; }
-`
-    },
-
-    /* 8. 日历 (Calendar) */
     {
       id: 'calendar',
-      name: '日历',
+      name: '单页日历',
+      category: 'card',
       css: `
-.memo-card.memo-tpl-calendar .memo-inner {
-  padding: 34px 30px 26px;
-}
 .memo-card.memo-tpl-calendar .memo-cal-block {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  margin-bottom: 24px;
+  display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 22px;
 }
 .memo-card.memo-tpl-calendar .memo-cal-day {
-  font-size: 62px;
-  font-weight: 700;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+  font-size: 60px; font-weight: 700; line-height: 1;
+  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif !important;
 }
 .memo-card.memo-tpl-calendar .memo-cal-monyr {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  margin-top: 8px;
-  font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px; font-weight: 600; letter-spacing: 0.22em; margin-top: 8px;
 }
-.memo-card.memo-tpl-calendar .memo-cal-week {
-  font-size: 12px;
-  color: var(--memo-sub);
-  letter-spacing: 0.16em;
-  margin-top: 5px;
-}
-.memo-card.memo-tpl-calendar .memo-cal-line {
-  width: 34px;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.35;
-  margin-top: 14px;
-}
-.memo-card.memo-tpl-calendar .memo-body {
-  margin-bottom: 24px;
-}
+.memo-card.memo-tpl-calendar .memo-cal-week { font-size: 12px; color: var(--memo-sub); margin-top: 4px; }
+.memo-card.memo-tpl-calendar .memo-cal-line { width: 32px; height: 1px; background: currentColor; opacity: 0.35; margin-top: 14px; }
 .memo-card.memo-tpl-calendar .memo-source-block {
-  display: block;
-  text-align: center;
-  font-size: 13px;
-  color: var(--memo-sub);
-  letter-spacing: 0.08em;
-  line-height: 1.85;
+  display: block; margin-top: 22px; text-align: center; font-size: 13px; color: var(--memo-sub);
 }
-.memo-card.memo-tpl-calendar .memo-watermark {
-  text-align: center;
-}
+.memo-card.memo-tpl-calendar .memo-watermark { text-align: center; }
 `
     }
   ];
+
+  /* ================= 4. 拾句风格「艺术版式盲盒」(CSS 驱动!) ================= */
+  const BLINDBOX_LAYOUTS = [
+    { id: 'stagger', name: '错落呼吸' },
+    { id: 'dropcap', name: '杂志首字' },
+    { id: 'dict', name: '词典词条' },
+    { id: 'postcard', name: '邮戳明信片' },
+    { id: 'vertical', name: '散书竖排' }
+  ];
+
+  const BLINDBOX_MOODS = [
+    { id: 'cyanotype', name: '蓝晒', bg: '#163554', fg: '#eef5fb', sub: '#9ec0dd', accent: '#c9e4fb' },
+    { id: 'darkroom',  name: '暗房光晕', bg: '#141315', fg: '#ede8df', sub: '#928b82', accent: '#e3b878' },
+    { id: 'emboss',    name: '纸上压印', bg: '#efece6', fg: '#78726a', sub: '#9e978e', accent: '#5a544c' },
+    { id: 'ukiyo',     name: '浮世绘横带', bg: '#f6f1e6', fg: '#26231f', sub: '#7a7064', accent: '#b84b39' },
+    { id: 'sunfade',   name: '晒褪信笺', bg: '#f4ead7', fg: '#3b2e23', sub: '#8c7662', accent: '#a85a3a' }
+  ];
+
+  const BLINDBOX_CSS = `
+.memo-card.memo-blindbox .memo-blind-badge {
+  display: inline-block; align-self: flex-start;
+  font-size: 10px; letter-spacing: 0.2em; opacity: 0.6;
+  border: 1px solid currentColor; padding: 2px 8px; border-radius: 999px;
+  margin-bottom: 18px;
+}
+.memo-card.memo-blindbox .memo-p { text-indent: 0; }
+.memo-card.memo-blindbox .memo-source-block {
+  display: block; margin-top: 26px; font-size: 12px; color: var(--memo-sub); letter-spacing: 0.14em;
+}
+
+/* Blindbox Layouts */
+.memo-card.memo-bb-stagger .memo-p:nth-child(odd) { padding-right: 16%; }
+.memo-card.memo-bb-stagger .memo-p:nth-child(even) { padding-left: 16%; text-align: right; opacity: 0.86; }
+.memo-card.memo-bb-stagger .memo-p:first-child { font-size: 1.18em; font-weight: 600; }
+
+.memo-card.memo-bb-dropcap .memo-p:first-child::first-letter {
+  float: left; font-size: 3.1em; line-height: 0.88; padding-right: 10px; padding-top: 4px;
+  font-weight: 700; color: var(--memo-accent);
+}
+
+.memo-card.memo-bb-dict .memo-p:first-child::before {
+  content: "① "; color: var(--memo-accent); font-weight: 700;
+}
+.memo-card.memo-bb-dict .memo-inner { border-left: 4px solid var(--memo-accent); }
+
+.memo-card.memo-bb-postcard .memo-inner::after {
+  content: "POST"; position: absolute; top: 24px; right: 24px;
+  width: 44px; height: 54px; border: 1.5px dashed currentColor; opacity: 0.4;
+  display: flex; align-items: center; justify-content: center; font-size: 10px; letter-spacing: 0.15em;
+}
+.memo-card.memo-bb-postcard .memo-body { padding-top: 18px; padding-right: 48px; }
+
+.memo-card.memo-bb-vertical .memo-body {
+  writing-mode: vertical-rl; text-orientation: upright; max-height: 420px; align-self: center;
+  letter-spacing: 0.16em;
+}
+.memo-card.memo-bb-vertical .memo-p { margin: 0 0 0 14px; }
+
+/* Blindbox Moods */
+.memo-card.memo-mood-cyanotype .memo-fx-layer {
+  box-shadow: inset 0 0 32px rgba(255, 255, 255, 0.18);
+  border: 10px solid rgba(255, 255, 255, 0.08);
+}
+.memo-card.memo-mood-darkroom .memo-fx-layer {
+  background: radial-gradient(circle at 25% 20%, rgba(227, 184, 120, 0.2), transparent 55%),
+              radial-gradient(circle at 80% 85%, rgba(160, 110, 80, 0.18), transparent 50%);
+}
+.memo-card.memo-mood-emboss .memo-body {
+  text-shadow: 1px 1px 0 rgba(255,255,255,0.85), -0.6px -0.6px 0 rgba(0,0,0,0.16);
+}
+.memo-card.memo-mood-ukiyo .memo-fx-layer {
+  background: linear-gradient(180deg, rgba(184, 75, 57, 0.24) 0%, rgba(184, 75, 57, 0.06) 18%, transparent 32%);
+}
+.memo-card.memo-mood-sunfade .memo-fx-layer {
+  background: linear-gradient(115deg, rgba(255, 245, 220, 0.45) 0%, transparent 45%, rgba(140, 100, 60, 0.12) 100%);
+}
+`;
 
   function getTemplateById(id) {
     return BUILTIN_TEMPLATES.find((t) => t.id === id) || BUILTIN_TEMPLATES[0];
   }
 
   function getAllTemplatesCss() {
-    return BUILTIN_TEMPLATES.map((t) => t.css).join('\n');
+    return BUILTIN_TEMPLATES.map((t) => t.css).join('\n') + '\n' + BLINDBOX_CSS;
+  }
+
+  function rollBlindBox(prevKey = '') {
+    let layout, mood, key;
+    for (let i = 0; i < 6; i++) {
+      layout = BLINDBOX_LAYOUTS[Math.floor(Math.random() * BLINDBOX_LAYOUTS.length)];
+      mood = BLINDBOX_MOODS[Math.floor(Math.random() * BLINDBOX_MOODS.length)];
+      key = `${layout.id}:${mood.id}`;
+      if (key !== prevKey) break;
+    }
+    return { layout, mood, key };
   }
 
   Memo.templates = {
+    TEMPLATE_CATEGORIES,
     BUILTIN_TEMPLATES,
+    BLINDBOX_LAYOUTS,
+    BLINDBOX_MOODS,
     getTemplateById,
-    getAllTemplatesCss
+    getAllTemplatesCss,
+    rollBlindBox
   };
 
   }
@@ -1739,7 +1888,7 @@
     const usableW = Math.max(200, (settings.cardWidth || 380) - 68);
     const fontSize = Math.max(12, settings.fontSize || 18);
     const charsPerLine = Math.max(10, Math.floor(usableW / (fontSize * (1 + (settings.letterSpacing || 0.04)))));
-    const linePx = fontSize * (settings.lineHeight || 1.95);
+    const linePx = fontSize * (settings.lineHeight || 1.9);
     const usableH = Math.max(220, (settings.pageHeight || 540) - 180);
     const linesPerPage = Math.max(5, Math.floor(usableH / linePx));
     const budget = Math.max(60, Math.floor(charsPerLine * linesPerPage * 0.88));
@@ -1763,21 +1912,25 @@
     return pages.length ? pages : [entries];
   }
 
-  function buildCardInlineVars(settings) {
-    const pal = Memo.store.resolvePalette(settings);
+  function buildCardInlineVars(settings, tpl) {
     const bodyFont = resolveFontStack(settings.fontBody, settings.fontLatin);
     const vars = [
-      `--memo-bg:${pal.bg}`,
-      `--memo-fg:${pal.fg}`,
-      `--memo-sub:${pal.sub}`,
-      `--memo-accent:${pal.accent}`,
       `--memo-font-body:${bodyFont}`,
       `--memo-font-size:${settings.fontSize || 18}px`,
-      `--memo-line-height:${settings.lineHeight || 1.95}`,
+      `--memo-line-height:${settings.lineHeight || 1.9}`,
       `--memo-letter-spacing:${settings.letterSpacing ?? 0.04}em`,
       `--memo-card-width:${settings.cardWidth || 380}px`,
       `--memo-paper-opacity:${((settings.paperStrength ?? 22) / 100).toFixed(2)}`
     ];
+
+    if (settings.blindBoxActive && settings.blindBoxMood) {
+      const mood = Memo.templates.BLINDBOX_MOODS.find((m) => m.id === settings.blindBoxMood) || Memo.templates.BLINDBOX_MOODS[0];
+      vars.push(`--memo-bg:${mood.bg}`, `--memo-fg:${mood.fg}`, `--memo-sub:${mood.sub}`, `--memo-accent:${mood.accent}`);
+    } else if (!tpl.lockColors) {
+      const pal = Memo.store.resolvePalette(settings);
+      vars.push(`--memo-bg:${pal.bg}`, `--memo-fg:${pal.fg}`, `--memo-sub:${pal.sub}`, `--memo-accent:${pal.accent}`);
+    }
+
     if (settings.pageMode === 'paged') {
       vars.push(`min-height:${settings.pageHeight || 540}px`);
     }
@@ -1791,21 +1944,26 @@
     const terms = collectMaskTerms(settings, draft);
     const chatMeta = getCurrentChatMeta();
 
-    const paperTileUrl = generatePaperTile(settings.paperTexture);
+    const paperTileUrl = tpl.lockColors ? '' : generatePaperTile(settings.paperTexture);
     const paperStyle = paperTileUrl ? ` style="background-image:url('${paperTileUrl}')"` : '';
+
+    const isBlind = Boolean(settings.blindBoxActive);
+    const bbLayout = settings.blindBoxLayout || 'stagger';
+    const bbMood = settings.blindBoxMood || 'cyanotype';
+    const bbLayoutObj = Memo.templates.BLINDBOX_LAYOUTS.find((l) => l.id === bbLayout);
+    const bbMoodObj = Memo.templates.BLINDBOX_MOODS.find((m) => m.id === bbMood);
 
     const cardClasses = [
       'memo-card',
-      `memo-tpl-${tpl.id}`,
+      isBlind ? `memo-blindbox memo-bb-${bbLayout} memo-mood-${bbMood}` : `memo-tpl-${tpl.id}`,
       settings.transparentBg ? 'memo-transparent' : ''
     ].filter(Boolean).join(' ');
 
-    const cardStyle = buildCardInlineVars(settings);
+    const cardStyle = buildCardInlineVars(settings, tpl);
 
     const charAv = settings.showAvatar && settings.avatarSource !== 'none'
       ? (settings.avatarSource === 'user' ? chatMeta.userAvatar : chatMeta.charAvatar)
       : '';
-    const userAv = settings.showAvatar ? chatMeta.userAvatar : '';
 
     const authorHtml = draft.author?.trim() ? applyMaskingToText(draft.author.trim(), terms, settings) : '未命名角色';
     const userHtml = draft.userName?.trim() ? applyMaskingToText(draft.userName.trim(), terms, settings) : '我';
@@ -1818,6 +1976,7 @@
       : '';
     const cal = parseCalendarInfo(draft.date);
     const filmHoles = Array.from({ length: 12 }, () => '<span class="memo-film-hole"></span>').join('');
+    const totalChars = (draft.entries || []).reduce((acc, e) => acc + (e.text?.length || 0), 0);
 
     return pages.map((pageEntries, idx) => {
       const bodyHtml = pageEntries.length
@@ -1827,15 +1986,57 @@
               : '';
             return `${divider}<div class="memo-entry" data-entry-id="${escapeHtml(ent.id)}">${renderEntryParagraphsHtml(ent, settings, draft)}</div>`;
           }).join('')
-        : '<div class="memo-entry"><p class="memo-p" style="opacity:0.45">在聊天里划选任意文字，点击「书摘」即可立即生成卡片。</p></div>';
+        : '<div class="memo-entry"><p class="memo-p" style="opacity:0.45">在聊天里划选任意文字，点「书摘」即可生成卡片。</p></div>';
 
       const pageNumHtml = total > 1 ? `<div class="memo-page-num">${toChineseNum(idx + 1)} / ${toChineseNum(total)}</div>` : '';
 
-      return `<article class="${cardClasses}" data-template="${escapeHtml(tpl.id)}" data-page-index="${idx}" style="${cardStyle}">
+      return `<article class="${cardClasses}" data-template="${escapeHtml(isBlind ? 'blindbox' : tpl.id)}" data-page-index="${idx}" style="${cardStyle}">
   <div class="memo-paper-layer"${paperStyle}></div>
+  <div class="memo-fx-layer"></div>
   <div class="memo-inner">
     <div class="memo-film-bar">${filmHoles}</div>
-    <div class="memo-tape-strip"></div>
+
+    <!-- App Topbar (Jinjiang / Kindle / AO3) -->
+    <div class="memo-app-topbar">
+      <span>${tpl.id === 'ao3' ? 'Archive of Our Own' : (bookHtml || authorHtml)}</span>
+      <span>${chapterHtml || dateHtml || (tpl.id === 'ao3' ? 'Works' : '正文')}</span>
+    </div>
+
+    <!-- AO3 Work Meta Box -->
+    <div class="memo-ao3-meta">
+      <div><strong>Author:</strong> ${authorHtml} · <strong>Fandom:</strong> ${bookHtml || 'Original Work'}</div>
+      <div><strong>Words:</strong> ${totalChars} · <strong>Published:</strong> ${dateHtml || '2026'}</div>
+    </div>
+
+    <!-- Book / Mail Header -->
+    <div class="memo-book-header">
+      <span>${bookHtml || authorHtml}</span>
+      <span>${chapterHtml || dateHtml}</span>
+    </div>
+
+    <!-- Blind Box Badge -->
+    <div class="memo-blind-badge">${escapeHtml((bbLayoutObj?.name || '') + ' · ' + (bbMoodObj?.name || ''))}</div>
+
+    <!-- QQ Music Header -->
+    <div class="memo-music-head">
+      ${charAv ? `<img class="memo-music-cover" src="${escapeHtml(charAv)}" crossorigin="anonymous" alt="" />` : ''}
+      <div>
+        <div class="memo-music-title">${bookHtml || '此刻独白'}</div>
+        <div class="memo-music-artist">${authorHtml}</div>
+      </div>
+    </div>
+
+    <!-- Social Header (XHS / Moments / Weibo / X) -->
+    <div class="memo-social-head">
+      <div class="memo-social-user">
+        ${charAv ? `<img class="memo-avatar-img" src="${escapeHtml(charAv)}" crossorigin="anonymous" alt="" />` : ''}
+        <div>
+          <div class="memo-social-name">${authorHtml}</div>
+          <div class="memo-social-sub">${dateHtml || '刚刚'}</div>
+        </div>
+      </div>
+      <span class="memo-social-follow">${tpl.id === 'xpost' ? 'Follow' : '+ 关注'}</span>
+    </div>
 
     <!-- Classic Head -->
     <div class="memo-classic-head">
@@ -1854,23 +2055,6 @@
       <div class="memo-portrait-line"></div>
     </div>
 
-    <!-- Landscape Dual-Avatar Head -->
-    <div class="memo-dual-avatars">
-      <div class="memo-dual-imgs">
-        ${charAv ? `<img class="memo-dual-img" src="${escapeHtml(charAv)}" crossorigin="anonymous" alt="" />` : ''}
-        ${userAv ? `<img class="memo-dual-img" src="${escapeHtml(userAv)}" crossorigin="anonymous" alt="" />` : ''}
-      </div>
-      <div class="memo-dual-names">${authorHtml}<span class="memo-dual-x">×</span>${userHtml}</div>
-      ${dateHtml ? `<div class="memo-dual-date">${dateHtml}</div>` : ''}
-      <div class="memo-dual-line"></div>
-    </div>
-
-    <!-- Jinshu Head -->
-    <div class="memo-jinshu-head">
-      <div class="memo-jinshu-vtitle">${bookHtml || authorHtml}</div>
-      <div class="memo-jinshu-vauthor">${bookHtml ? authorHtml : (dateHtml || '书摘')}</div>
-    </div>
-
     <!-- Calendar Head -->
     <div class="memo-cal-block">
       <div class="memo-cal-day">${cal.day}</div>
@@ -1879,23 +2063,32 @@
       <div class="memo-cal-line"></div>
     </div>
 
-    <!-- Main Layout (handles Mixtape left rail & Verse vertical rail cleanly) -->
+    <!-- Main Body -->
     <div class="memo-main-layout">
-      <div class="memo-mixtape-side">
-        <div class="memo-mt-track">NO.${String(idx + 1).padStart(2, '0')}</div>
-        <div class="memo-mt-side">SIDE A · 90M</div>
-        <div>${authorHtml}</div>
-        ${bookHtml ? `<div>${bookHtml}</div>` : ''}
-        ${dateHtml ? `<div>${dateHtml}</div>` : ''}
-      </div>
-
       <main class="memo-body">${bodyHtml}</main>
+    </div>
 
-      <div class="memo-verse-side">
-        <span class="memo-verse-author">${authorHtml}</span>
-        ${bookHtml ? `<span>${bookHtml}</span>` : ''}
-        ${dateHtml ? `<span>${dateHtml}</span>` : ''}
-      </div>
+    <!-- Social Tags & Actions -->
+    <div class="memo-social-tags">
+      <span>#${bookHtml || authorHtml}</span>
+      <span>#书摘记录</span>
+    </div>
+    <div class="memo-social-actions">
+      <span>♡ 284</span>
+      <span>☆ 96</span>
+      <span>💬 42</span>
+    </div>
+
+    <!-- Moments Comments -->
+    <div class="memo-moments-comments">
+      <div class="memo-moments-like">♡ ${userHtml}，${authorHtml}</div>
+    </div>
+
+    <!-- QQ Music Progress Bar -->
+    <div class="memo-music-bar">
+      <span>02:14</span>
+      <div class="memo-music-track"><div class="memo-music-fill"></div></div>
+      <span>04:08</span>
     </div>
 
     <!-- Source / Attribution Block -->
@@ -1904,7 +2097,12 @@
       <div class="memo-source-author">${authorHtml}${dateHtml ? ' · ' + dateHtml : ''}</div>
     </div>
 
-    <div class="memo-tape-strip is-bottom"></div>
+    <!-- App Bottom Bar (Jinjiang / Kindle) -->
+    <div class="memo-app-bottombar">
+      <span>${tpl.id === 'kindle' ? '本章剩余 3 分钟' : '已读 68%'}</span>
+      <span>${dateHtml || '68%'}</span>
+    </div>
+
     ${pageNumHtml}
     ${watermarkHtml ? `<div class="memo-watermark">${watermarkHtml}</div>` : ''}
     <div class="memo-film-bar">${filmHoles}</div>
@@ -1924,8 +2122,57 @@
   {
   const { host, doc, toast } = Memo.env;
 
-  const MAX_CANVAS_SIDE = 15000;
-  const MAX_CANVAS_AREA = 15000000;
+  const MAX_CANVAS_SIDE = 14000;
+  const MAX_CANVAS_AREA = 14000000;
+
+  const H2C_URLS = [
+    'https://cdn.staticfile.net/html2canvas/1.4.1/html2canvas.min.js',
+    'https://cdn.bootcdn.net/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+    'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+    'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js'
+  ];
+
+  let h2cPromise = null;
+
+  function loadScriptWithTimeout(url, ms = 7000) {
+    return new Promise((resolve, reject) => {
+      const s = doc.createElement('script');
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        s.remove();
+        reject(new Error('timeout: ' + url));
+      }, ms);
+      s.src = url;
+      s.async = true;
+      s.onload = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (typeof host.html2canvas === 'function') resolve(host.html2canvas);
+        else reject(new Error('html2canvas missing after load'));
+      };
+      s.onerror = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        s.remove();
+        reject(new Error('load error: ' + url));
+      };
+      doc.head.appendChild(s);
+    });
+  }
+
+  function ensureHtml2Canvas() {
+    if (typeof host.html2canvas === 'function') return Promise.resolve(host.html2canvas);
+    if (h2cPromise) return h2cPromise;
+    h2cPromise = Promise.any(H2C_URLS.map((u) => loadScriptWithTimeout(u, 7500))).catch((err) => {
+      h2cPromise = null;
+      throw new Error('截图引擎加载失败，请检查网络：' + (err?.message || err));
+    });
+    return h2cPromise;
+  }
 
   async function imageUrlToDataUrl(url) {
     if (!url || url.startsWith('data:')) return url;
@@ -1940,26 +2187,7 @@
         reader.readAsDataURL(blob);
       });
     } catch (_) {
-      // Fallback via Image + Canvas
-      return await new Promise((resolve) => {
-        const img = new host.Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => {
-          try {
-            const c = doc.createElement('canvas');
-            c.width = img.naturalWidth || 128;
-            c.height = img.naturalHeight || 128;
-            c.getContext('2d').drawImage(img, 0, 0);
-            const data = c.toDataURL('image/png');
-            c.width = c.height = 1;
-            resolve(data);
-          } catch (_) {
-            resolve('');
-          }
-        };
-        img.onerror = () => resolve('');
-        img.src = url;
-      });
+      return '';
     }
   }
 
@@ -1972,115 +2200,94 @@
       Math.sqrt(MAX_CANVAS_AREA / Math.max(1, w * h))
     );
     return {
-      scale: Math.max(0.5, s),
+      scale: Math.max(1, s),
       reduced: s < req - 0.01
     };
   }
 
   async function renderCardElementToBlob(cardEl, options = {}) {
+    const html2canvas = await ensureHtml2Canvas();
+
     if (doc.fonts && doc.fonts.ready) {
       try { await doc.fonts.ready; } catch (_) {}
     }
 
-    const rect = cardEl.getBoundingClientRect();
-    const width = Math.max(1, Math.ceil(cardEl.offsetWidth || rect.width));
-    const height = Math.max(1, Math.ceil(cardEl.offsetHeight || rect.height));
-    const { scale, reduced } = computeSafeScale(width, height, options.quality || 2);
-
+    // Mount an unscaled offscreen clone so preview transform scaling never distorts export
+    const sandbox = doc.createElement('div');
+    sandbox.style.cssText = 'position:fixed;left:-99999px;top:0;z-index:-1;pointer-events:none;opacity:1;';
     const clone = cardEl.cloneNode(true);
     clone.style.margin = '0';
-    clone.style.width = width + 'px';
-    clone.style.minHeight = height + 'px';
+    clone.style.boxShadow = 'none';
+    sandbox.appendChild(clone);
+    doc.body.appendChild(sandbox);
 
-    // Inline all <img> elements inside clone so SVG foreignObject is self-contained & untainted
-    const imgs = Array.from(clone.querySelectorAll('img'));
-    await Promise.all(imgs.map(async (img) => {
-      const src = img.getAttribute('src');
-      if (!src || src.startsWith('data:')) return;
-      const dataUrl = await imageUrlToDataUrl(src);
-      if (dataUrl) {
-        img.setAttribute('src', dataUrl);
-      } else {
-        img.remove();
+    try {
+      // Inline all <img> to dataURL to prevent CORS tainting
+      const imgs = Array.from(clone.querySelectorAll('img'));
+      await Promise.all(imgs.map(async (img) => {
+        const src = img.getAttribute('src');
+        if (!src || src.startsWith('data:')) return;
+        const dataUrl = await imageUrlToDataUrl(src);
+        if (dataUrl) img.setAttribute('src', dataUrl);
+        else img.remove();
+      }));
+
+      // Freeze computed pixel letter-spacing & line-height on body so html2canvas matches preview 1:1
+      const bodyEl = clone.querySelector('.memo-body');
+      if (bodyEl) {
+        const cs = host.getComputedStyle(bodyEl);
+        bodyEl.style.fontSize = cs.fontSize;
+        bodyEl.style.lineHeight = cs.lineHeight;
+        bodyEl.style.letterSpacing = cs.letterSpacing;
       }
-    }));
 
-    // Resolve inherited ST font family so foreignObject sees the exact font
-    let rootFontVar = '';
-    try {
-      const mainFont = host.getComputedStyle(doc.documentElement).getPropertyValue('--mainFontFamily').trim();
-      if (mainFont) rootFontVar = `:root{--mainFontFamily:${mainFont};}`;
-    } catch (_) {}
+      const width = Math.max(1, Math.ceil(clone.offsetWidth));
+      const height = Math.max(1, Math.ceil(clone.offsetHeight));
+      const { scale, reduced } = computeSafeScale(width, height, options.quality || 2);
+      const isTransparent = clone.classList.contains('memo-transparent');
 
-    const localFontCss = await Memo.fonts.getInlineFontCssForExport().catch(() => '');
-    const allCss = [
-      rootFontVar,
-      localFontCss,
-      Memo.baseCss,
-      Memo.templates.getAllTemplatesCss(),
-      options.extraCss || ''
-    ].join('\n');
-
-    const wrapper = doc.createElementNS('http://www.w3.org/1999/xhtml', 'div');
-    wrapper.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-    wrapper.style.cssText = `margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden;background:transparent;`;
-
-    const styleEl = doc.createElementNS('http://www.w3.org/1999/xhtml', 'style');
-    styleEl.textContent = allCss;
-    wrapper.appendChild(styleEl);
-    wrapper.appendChild(clone);
-
-    const xhtml = new host.XMLSerializer().serializeToString(wrapper);
-    const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject x="0" y="0" width="100%" height="100%">${xhtml}</foreignObject></svg>`;
-    const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
-
-    const img = await new Promise((resolve, reject) => {
-      const image = new host.Image();
-      image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error('SVG 渲染失败，请检查是否有无法跨域的图片资源'));
-      image.src = svgDataUrl;
-    });
-
-    const canvas = doc.createElement('canvas');
-    canvas.width = Math.ceil(width * scale);
-    canvas.height = Math.ceil(height * scale);
-    const ctx = canvas.getContext('2d');
-    ctx.scale(scale, scale);
-    ctx.drawImage(img, 0, 0, width, height);
-
-    let blob;
-    try {
-      blob = await new Promise((resolve, reject) => {
-        canvas.toBlob(
-          (b) => (b ? resolve(b) : reject(new Error('PNG 编码失败，请降低清晰度后重试'))),
-          'image/png'
-        );
+      const canvas = await html2canvas(clone, {
+        backgroundColor: isTransparent ? null : undefined,
+        scale,
+        useCORS: true,
+        allowTaint: false,
+        logging: false,
+        width,
+        height,
+        windowWidth: Math.max(width + 40, 800)
       });
-    } finally {
-      canvas.width = canvas.height = 1;
-    }
 
-    return {
-      blob,
-      width: Math.ceil(width * scale),
-      height: Math.ceil(height * scale),
-      reduced
-    };
+      let blob;
+      try {
+        blob = await new Promise((resolve, reject) => {
+          canvas.toBlob(
+            (b) => (b ? resolve(b) : reject(new Error('PNG 编码失败，请降低清晰度后重试'))),
+            'image/png'
+          );
+        });
+      } finally {
+        canvas.width = canvas.height = 1;
+      }
+
+      return {
+        blob,
+        width: Math.ceil(width * scale),
+        height: Math.ceil(height * scale),
+        reduced
+      };
+    } finally {
+      sandbox.remove();
+    }
   }
 
   function triggerAnchorDownload(blobUrl, filename) {
-    // Must mount real <a> onto host document.body so TT Tavern capture listener sees it as event.target
     const a = doc.createElement('a');
     a.href = blobUrl;
     a.download = filename;
     a.rel = 'noopener';
     a.style.display = 'none';
     doc.body.appendChild(a);
-    try {
-      a.click();
-    } finally {
-      a.remove();
-    }
+    try { a.click(); } finally { a.remove(); }
   }
 
   function openLongPressViewer(blobUrl, filename) {
@@ -2137,7 +2344,6 @@
     return cleaned || 'Memo书摘';
   }
 
-  // Phase-5 hook placeholder for 酒馆匣 (cone97218-alt/pic) direct push
   async function pushBlobToSTVault(_blob, _meta) {
     toast('酒馆匣直推接口将在联动阶段接入，当前已先为您生成图片', 'info');
     return false;
@@ -2294,21 +2500,17 @@
     bubbleShadow.addEventListener('pointerdown', (e) => e.stopPropagation());
     bubbleShadow.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // Direct open card with this selection
+    // Direct open card with ONLY this selection (never polluted by stale previous drafts!)
     bubbleShadow.getElementById('btn-card').addEventListener('click', (e) => {
       e.stopPropagation();
       if (!currentSelectionText) { hideBubble(); return; }
       const sourceChar = currentSourceMes?.querySelector('.name_text')?.textContent?.trim() || '';
       const mesId = currentSourceMes?.getAttribute('mesid') || null;
-      // If basket already has items, append; otherwise set as clean single excerpt
-      if (Memo.store.getDraft().entries.length > 0) {
-        Memo.store.addEntry(currentSelectionText, { sourceChar, mesId });
-      } else {
-        Memo.store.setSingleEntry(currentSelectionText, { sourceChar, mesId });
-      }
+      Memo.store.setSingleEntry(currentSelectionText, { sourceChar, mesId });
       clearStartAnchor();
       try { doc.getSelection()?.removeAllRanges(); } catch (_) {}
       hideBubble();
+      syncBasketPill();
       Memo.editor.open();
     });
 
@@ -2961,10 +3163,11 @@
       </div>
 
       <div class="memo-action-bar" id="memo-action-bar">
-        <button type="button" class="memo-pill-btn" data-dr="style">样式</button>
+        <button type="button" class="memo-pill-btn" data-dr="style">模板</button>
+        <button type="button" class="memo-pill-btn" id="memo-btn-blindbox">拆盲盒</button>
         <button type="button" class="memo-pill-btn" data-dr="typo">排版</button>
         <button type="button" class="memo-pill-btn" data-dr="edit">编辑</button>
-        <button type="button" class="memo-pill-btn is-primary" id="memo-btn-save">保存图片</button>
+        <button type="button" class="memo-pill-btn is-primary" id="memo-btn-save">保存</button>
         <button type="button" class="memo-pill-btn" id="memo-btn-close">关闭</button>
       </div>
 
@@ -2985,6 +3188,18 @@
     overlayEl.querySelector('#memo-btn-close').onclick = close;
     overlayEl.querySelector('#memo-drawer-done').onclick = closeDrawer;
     overlayEl.querySelector('#memo-btn-save').onclick = () => openDrawer('save');
+    overlayEl.querySelector('#memo-btn-blindbox').onclick = () => {
+      const s = Memo.store.getSettings();
+      const prevKey = s.blindBoxActive ? `${s.blindBoxLayout}:${s.blindBoxMood}` : '';
+      const rolled = Memo.templates.rollBlindBox(prevKey);
+      Memo.store.updateSettings({
+        blindBoxActive: true,
+        blindBoxLayout: rolled.layout.id,
+        blindBoxMood: rolled.mood.id
+      });
+      toast(`盲盒：${rolled.layout.name} × ${rolled.mood.name}`, 'info');
+      if (activeDrawer === 'style') renderDrawerContent();
+    };
 
     overlayEl.querySelectorAll('[data-dr]').forEach((btn) => {
       btn.onclick = () => {
@@ -3096,23 +3311,29 @@
     else if (activeDrawer === 'save') renderSaveDrawer(box);
   }
 
-  /* ===== Drawer 1: WeRead Style Drawer (Templates / 17 Colors / Fonts) ===== */
+  /* ===== Drawer 1: Categorized Templates + 17 Colors + Fonts ===== */
+  let activeTplCat = 'app';
   function renderStyleDrawer(box) {
     const s = Memo.store.getSettings();
     const fonts = Memo.fonts.getAllBodyFonts();
+    const tpls = Memo.templates.BUILTIN_TEMPLATES.filter((t) => t.category === activeTplCat);
 
     box.innerHTML = `
       <div class="memo-drawer-sec">
-        <h4>版式</h4>
+        <div class="memo-hrow" style="margin-bottom:10px;">
+          ${Memo.templates.TEMPLATE_CATEGORIES.map((c) =>
+            `<button type="button" class="memo-dchip${c.id === activeTplCat ? ' is-active' : ''}" data-tcat="${c.id}" style="padding:6px 13px;font-size:12px;">${escapeHtml(c.label)}</button>`
+          ).join('')}
+        </div>
         <div class="memo-hrow">
-          ${Memo.templates.BUILTIN_TEMPLATES.map((t) =>
-            `<button type="button" class="memo-dchip${t.id === s.templateId ? ' is-active' : ''}" data-tpl="${t.id}">${escapeHtml(t.name)}</button>`
+          ${tpls.map((t) =>
+            `<button type="button" class="memo-dchip${!s.blindBoxActive && t.id === s.templateId ? ' is-active' : ''}" data-tpl="${t.id}">${escapeHtml(t.name)}</button>`
           ).join('')}
         </div>
       </div>
 
       <div class="memo-drawer-sec">
-        <h4>配色</h4>
+        <h4>配色（纸页 / 书摘卡生效）</h4>
         <div class="memo-hrow" style="align-items:center;padding:4px 2px;">
           <button type="button" class="memo-color-dot${s.colorId === 'custom' ? ' is-active' : ''}" id="memo-color-custom" style="background:conic-gradient(#e8b37b,#ebd0d2,#c8d6cd,#799ec7,#e8b37b);color:#111;" title="自定义">自</button>
           ${Memo.store.COLOR_PRESETS.map((c) =>
@@ -3137,20 +3358,23 @@
       </div>
     `;
 
+    box.querySelectorAll('[data-tcat]').forEach((b) => {
+      b.onclick = () => { activeTplCat = b.dataset.tcat; renderStyleDrawer(box); };
+    });
     box.querySelectorAll('[data-tpl]').forEach((b) => {
       b.onclick = () => {
-        Memo.store.updateSettings({ templateId: b.dataset.tpl });
+        Memo.store.updateSettings({ templateId: b.dataset.tpl, blindBoxActive: false });
         renderStyleDrawer(box);
       };
     });
     box.querySelectorAll('[data-cid]').forEach((b) => {
       b.onclick = () => {
-        Memo.store.updateSettings({ colorId: b.dataset.cid });
+        Memo.store.updateSettings({ colorId: b.dataset.cid, blindBoxActive: false });
         renderStyleDrawer(box);
       };
     });
     box.querySelector('#memo-color-custom').onclick = () => {
-      Memo.store.updateSettings({ colorId: 'custom' });
+      Memo.store.updateSettings({ colorId: 'custom', blindBoxActive: false });
       renderStyleDrawer(box);
     };
     const cbg = box.querySelector('#memo-cbg');

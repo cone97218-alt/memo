@@ -1,7 +1,56 @@
   const { host, doc, toast } = Memo.env;
 
-  const MAX_CANVAS_SIDE = 15000;
-  const MAX_CANVAS_AREA = 15000000;
+  const MAX_CANVAS_SIDE = 14000;
+  const MAX_CANVAS_AREA = 14000000;
+
+  const H2C_URLS = [
+    'https://cdn.staticfile.net/html2canvas/1.4.1/html2canvas.min.js',
+    'https://cdn.bootcdn.net/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+    'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+    'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js'
+  ];
+
+  let h2cPromise = null;
+
+  function loadScriptWithTimeout(url, ms = 7000) {
+    return new Promise((resolve, reject) => {
+      const s = doc.createElement('script');
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        s.remove();
+        reject(new Error('timeout: ' + url));
+      }, ms);
+      s.src = url;
+      s.async = true;
+      s.onload = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (typeof host.html2canvas === 'function') resolve(host.html2canvas);
+        else reject(new Error('html2canvas missing after load'));
+      };
+      s.onerror = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        s.remove();
+        reject(new Error('load error: ' + url));
+      };
+      doc.head.appendChild(s);
+    });
+  }
+
+  function ensureHtml2Canvas() {
+    if (typeof host.html2canvas === 'function') return Promise.resolve(host.html2canvas);
+    if (h2cPromise) return h2cPromise;
+    h2cPromise = Promise.any(H2C_URLS.map((u) => loadScriptWithTimeout(u, 7500))).catch((err) => {
+      h2cPromise = null;
+      throw new Error('截图引擎加载失败，请检查网络：' + (err?.message || err));
+    });
+    return h2cPromise;
+  }
 
   async function imageUrlToDataUrl(url) {
     if (!url || url.startsWith('data:')) return url;
@@ -16,26 +65,7 @@
         reader.readAsDataURL(blob);
       });
     } catch (_) {
-      // Fallback via Image + Canvas
-      return await new Promise((resolve) => {
-        const img = new host.Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => {
-          try {
-            const c = doc.createElement('canvas');
-            c.width = img.naturalWidth || 128;
-            c.height = img.naturalHeight || 128;
-            c.getContext('2d').drawImage(img, 0, 0);
-            const data = c.toDataURL('image/png');
-            c.width = c.height = 1;
-            resolve(data);
-          } catch (_) {
-            resolve('');
-          }
-        };
-        img.onerror = () => resolve('');
-        img.src = url;
-      });
+      return '';
     }
   }
 
@@ -48,115 +78,94 @@
       Math.sqrt(MAX_CANVAS_AREA / Math.max(1, w * h))
     );
     return {
-      scale: Math.max(0.5, s),
+      scale: Math.max(1, s),
       reduced: s < req - 0.01
     };
   }
 
   async function renderCardElementToBlob(cardEl, options = {}) {
+    const html2canvas = await ensureHtml2Canvas();
+
     if (doc.fonts && doc.fonts.ready) {
       try { await doc.fonts.ready; } catch (_) {}
     }
 
-    const rect = cardEl.getBoundingClientRect();
-    const width = Math.max(1, Math.ceil(cardEl.offsetWidth || rect.width));
-    const height = Math.max(1, Math.ceil(cardEl.offsetHeight || rect.height));
-    const { scale, reduced } = computeSafeScale(width, height, options.quality || 2);
-
+    // Mount an unscaled offscreen clone so preview transform scaling never distorts export
+    const sandbox = doc.createElement('div');
+    sandbox.style.cssText = 'position:fixed;left:-99999px;top:0;z-index:-1;pointer-events:none;opacity:1;';
     const clone = cardEl.cloneNode(true);
     clone.style.margin = '0';
-    clone.style.width = width + 'px';
-    clone.style.minHeight = height + 'px';
+    clone.style.boxShadow = 'none';
+    sandbox.appendChild(clone);
+    doc.body.appendChild(sandbox);
 
-    // Inline all <img> elements inside clone so SVG foreignObject is self-contained & untainted
-    const imgs = Array.from(clone.querySelectorAll('img'));
-    await Promise.all(imgs.map(async (img) => {
-      const src = img.getAttribute('src');
-      if (!src || src.startsWith('data:')) return;
-      const dataUrl = await imageUrlToDataUrl(src);
-      if (dataUrl) {
-        img.setAttribute('src', dataUrl);
-      } else {
-        img.remove();
+    try {
+      // Inline all <img> to dataURL to prevent CORS tainting
+      const imgs = Array.from(clone.querySelectorAll('img'));
+      await Promise.all(imgs.map(async (img) => {
+        const src = img.getAttribute('src');
+        if (!src || src.startsWith('data:')) return;
+        const dataUrl = await imageUrlToDataUrl(src);
+        if (dataUrl) img.setAttribute('src', dataUrl);
+        else img.remove();
+      }));
+
+      // Freeze computed pixel letter-spacing & line-height on body so html2canvas matches preview 1:1
+      const bodyEl = clone.querySelector('.memo-body');
+      if (bodyEl) {
+        const cs = host.getComputedStyle(bodyEl);
+        bodyEl.style.fontSize = cs.fontSize;
+        bodyEl.style.lineHeight = cs.lineHeight;
+        bodyEl.style.letterSpacing = cs.letterSpacing;
       }
-    }));
 
-    // Resolve inherited ST font family so foreignObject sees the exact font
-    let rootFontVar = '';
-    try {
-      const mainFont = host.getComputedStyle(doc.documentElement).getPropertyValue('--mainFontFamily').trim();
-      if (mainFont) rootFontVar = `:root{--mainFontFamily:${mainFont};}`;
-    } catch (_) {}
+      const width = Math.max(1, Math.ceil(clone.offsetWidth));
+      const height = Math.max(1, Math.ceil(clone.offsetHeight));
+      const { scale, reduced } = computeSafeScale(width, height, options.quality || 2);
+      const isTransparent = clone.classList.contains('memo-transparent');
 
-    const localFontCss = await Memo.fonts.getInlineFontCssForExport().catch(() => '');
-    const allCss = [
-      rootFontVar,
-      localFontCss,
-      Memo.baseCss,
-      Memo.templates.getAllTemplatesCss(),
-      options.extraCss || ''
-    ].join('\n');
-
-    const wrapper = doc.createElementNS('http://www.w3.org/1999/xhtml', 'div');
-    wrapper.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-    wrapper.style.cssText = `margin:0;padding:0;width:${width}px;height:${height}px;overflow:hidden;background:transparent;`;
-
-    const styleEl = doc.createElementNS('http://www.w3.org/1999/xhtml', 'style');
-    styleEl.textContent = allCss;
-    wrapper.appendChild(styleEl);
-    wrapper.appendChild(clone);
-
-    const xhtml = new host.XMLSerializer().serializeToString(wrapper);
-    const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject x="0" y="0" width="100%" height="100%">${xhtml}</foreignObject></svg>`;
-    const svgDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
-
-    const img = await new Promise((resolve, reject) => {
-      const image = new host.Image();
-      image.onload = () => resolve(image);
-      image.onerror = () => reject(new Error('SVG 渲染失败，请检查是否有无法跨域的图片资源'));
-      image.src = svgDataUrl;
-    });
-
-    const canvas = doc.createElement('canvas');
-    canvas.width = Math.ceil(width * scale);
-    canvas.height = Math.ceil(height * scale);
-    const ctx = canvas.getContext('2d');
-    ctx.scale(scale, scale);
-    ctx.drawImage(img, 0, 0, width, height);
-
-    let blob;
-    try {
-      blob = await new Promise((resolve, reject) => {
-        canvas.toBlob(
-          (b) => (b ? resolve(b) : reject(new Error('PNG 编码失败，请降低清晰度后重试'))),
-          'image/png'
-        );
+      const canvas = await html2canvas(clone, {
+        backgroundColor: isTransparent ? null : undefined,
+        scale,
+        useCORS: true,
+        allowTaint: false,
+        logging: false,
+        width,
+        height,
+        windowWidth: Math.max(width + 40, 800)
       });
-    } finally {
-      canvas.width = canvas.height = 1;
-    }
 
-    return {
-      blob,
-      width: Math.ceil(width * scale),
-      height: Math.ceil(height * scale),
-      reduced
-    };
+      let blob;
+      try {
+        blob = await new Promise((resolve, reject) => {
+          canvas.toBlob(
+            (b) => (b ? resolve(b) : reject(new Error('PNG 编码失败，请降低清晰度后重试'))),
+            'image/png'
+          );
+        });
+      } finally {
+        canvas.width = canvas.height = 1;
+      }
+
+      return {
+        blob,
+        width: Math.ceil(width * scale),
+        height: Math.ceil(height * scale),
+        reduced
+      };
+    } finally {
+      sandbox.remove();
+    }
   }
 
   function triggerAnchorDownload(blobUrl, filename) {
-    // Must mount real <a> onto host document.body so TT Tavern capture listener sees it as event.target
     const a = doc.createElement('a');
     a.href = blobUrl;
     a.download = filename;
     a.rel = 'noopener';
     a.style.display = 'none';
     doc.body.appendChild(a);
-    try {
-      a.click();
-    } finally {
-      a.remove();
-    }
+    try { a.click(); } finally { a.remove(); }
   }
 
   function openLongPressViewer(blobUrl, filename) {
@@ -213,7 +222,6 @@
     return cleaned || 'Memo书摘';
   }
 
-  // Phase-5 hook placeholder for 酒馆匣 (cone97218-alt/pic) direct push
   async function pushBlobToSTVault(_blob, _meta) {
     toast('酒馆匣直推接口将在联动阶段接入，当前已先为您生成图片', 'info');
     return false;

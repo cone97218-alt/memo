@@ -26,7 +26,10 @@
   ];
 
   const DEFAULT_SETTINGS = {
-    templateId: 'classic',
+    templateId: 'jinjiang',
+    blindBoxActive: false,
+    blindBoxLayout: 'stagger',
+    blindBoxMood: 'cyanotype',
     colorId: 'paper-warm',
     customBg: '#f4efe6',
     customFg: '#33302b',

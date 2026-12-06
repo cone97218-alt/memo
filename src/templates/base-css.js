@@ -1,4 +1,5 @@
-  // Unified high-craft base CSS shared by ALL built-in & future imported .memo-card templates
+  // Unified high-craft base CSS shared by ALL built-in & imported .memo-card templates
+  // Uses explicit !important on font-family to defeat SillyTavern global font overrides!
   const CARD_BASE_CSS = `
 .memo-card {
   --memo-bg: #f4efe6;
@@ -7,7 +8,7 @@
   --memo-accent: #9e5d3b;
   --memo-font-body: "Noto Serif SC", "Songti SC", serif;
   --memo-font-size: 18px;
-  --memo-line-height: 1.95;
+  --memo-line-height: 1.9;
   --memo-letter-spacing: 0.04em;
   --memo-card-width: 380px;
   --memo-paper-opacity: 0.22;
@@ -16,11 +17,11 @@
   box-sizing: border-box;
   width: var(--memo-card-width);
   max-width: 100%;
-  min-height: 400px;
+  min-height: 360px;
   background-color: var(--memo-bg);
   color: var(--memo-fg);
-  font-family: var(--memo-font-body);
-  border-radius: 10px;
+  font-family: var(--memo-font-body) !important;
+  border-radius: 12px;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -33,6 +34,20 @@
 
 .memo-card *, .memo-card *::before, .memo-card *::after {
   box-sizing: border-box;
+}
+
+/* Force user-chosen font to override ST global font themes */
+.memo-card .memo-body,
+.memo-card .memo-entry,
+.memo-card .memo-p,
+.memo-card .memo-quote,
+.memo-card .memo-italic,
+.memo-card .memo-strike,
+.memo-card .memo-mark,
+.memo-card .memo-classic-name,
+.memo-card .memo-portrait-name,
+.memo-card .memo-source-block {
+  font-family: var(--memo-font-body) !important;
 }
 
 .memo-card.memo-transparent {
@@ -53,13 +68,20 @@
   z-index: 0;
 }
 
+.memo-fx-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
 .memo-inner {
   position: relative;
   z-index: 2;
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
-  padding: 36px 32px 28px;
+  padding: 34px 30px 26px;
 }
 
 /* Shared body typography */
@@ -75,7 +97,7 @@
 }
 
 .memo-p {
-  margin: 0 0 0.65em 0;
+  margin: 0 0 0.68em 0;
   text-indent: 2em;
 }
 
@@ -141,8 +163,8 @@
 
 /* Shared reusable elements */
 .memo-avatar-img {
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   object-fit: cover;
   display: block;
@@ -155,7 +177,7 @@
   color: var(--memo-sub);
   opacity: 0.58;
   letter-spacing: 0.14em;
-  margin-top: 22px;
+  margin-top: 20px;
 }
 
 .memo-page-num {
@@ -166,17 +188,26 @@
   margin-top: 10px;
 }
 
-/* Hide optional structural slots by default; templates turn on what they need */
+/* Optional structural slots hidden by default; each template turns on only what it needs */
 .memo-film-bar,
 .memo-tape-strip,
 .memo-cal-block,
-.memo-dual-avatars,
 .memo-portrait-head,
-.memo-jinshu-head,
 .memo-mixtape-side,
 .memo-verse-side,
 .memo-classic-head,
-.memo-source-block {
+.memo-source-block,
+.memo-app-topbar,
+.memo-app-bottombar,
+.memo-ao3-meta,
+.memo-music-head,
+.memo-music-bar,
+.memo-social-head,
+.memo-social-tags,
+.memo-social-actions,
+.memo-moments-comments,
+.memo-book-header,
+.memo-blind-badge {
   display: none;
 }
 `;

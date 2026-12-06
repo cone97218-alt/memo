@@ -52,10 +52,11 @@
       </div>
 
       <div class="memo-action-bar" id="memo-action-bar">
-        <button type="button" class="memo-pill-btn" data-dr="style">样式</button>
+        <button type="button" class="memo-pill-btn" data-dr="style">模板</button>
+        <button type="button" class="memo-pill-btn" id="memo-btn-blindbox">拆盲盒</button>
         <button type="button" class="memo-pill-btn" data-dr="typo">排版</button>
         <button type="button" class="memo-pill-btn" data-dr="edit">编辑</button>
-        <button type="button" class="memo-pill-btn is-primary" id="memo-btn-save">保存图片</button>
+        <button type="button" class="memo-pill-btn is-primary" id="memo-btn-save">保存</button>
         <button type="button" class="memo-pill-btn" id="memo-btn-close">关闭</button>
       </div>
 
@@ -76,6 +77,18 @@
     overlayEl.querySelector('#memo-btn-close').onclick = close;
     overlayEl.querySelector('#memo-drawer-done').onclick = closeDrawer;
     overlayEl.querySelector('#memo-btn-save').onclick = () => openDrawer('save');
+    overlayEl.querySelector('#memo-btn-blindbox').onclick = () => {
+      const s = Memo.store.getSettings();
+      const prevKey = s.blindBoxActive ? `${s.blindBoxLayout}:${s.blindBoxMood}` : '';
+      const rolled = Memo.templates.rollBlindBox(prevKey);
+      Memo.store.updateSettings({
+        blindBoxActive: true,
+        blindBoxLayout: rolled.layout.id,
+        blindBoxMood: rolled.mood.id
+      });
+      toast(`盲盒：${rolled.layout.name} × ${rolled.mood.name}`, 'info');
+      if (activeDrawer === 'style') renderDrawerContent();
+    };
 
     overlayEl.querySelectorAll('[data-dr]').forEach((btn) => {
       btn.onclick = () => {
@@ -187,23 +200,29 @@
     else if (activeDrawer === 'save') renderSaveDrawer(box);
   }
 
-  /* ===== Drawer 1: WeRead Style Drawer (Templates / 17 Colors / Fonts) ===== */
+  /* ===== Drawer 1: Categorized Templates + 17 Colors + Fonts ===== */
+  let activeTplCat = 'app';
   function renderStyleDrawer(box) {
     const s = Memo.store.getSettings();
     const fonts = Memo.fonts.getAllBodyFonts();
+    const tpls = Memo.templates.BUILTIN_TEMPLATES.filter((t) => t.category === activeTplCat);
 
     box.innerHTML = `
       <div class="memo-drawer-sec">
-        <h4>版式</h4>
+        <div class="memo-hrow" style="margin-bottom:10px;">
+          ${Memo.templates.TEMPLATE_CATEGORIES.map((c) =>
+            `<button type="button" class="memo-dchip${c.id === activeTplCat ? ' is-active' : ''}" data-tcat="${c.id}" style="padding:6px 13px;font-size:12px;">${escapeHtml(c.label)}</button>`
+          ).join('')}
+        </div>
         <div class="memo-hrow">
-          ${Memo.templates.BUILTIN_TEMPLATES.map((t) =>
-            `<button type="button" class="memo-dchip${t.id === s.templateId ? ' is-active' : ''}" data-tpl="${t.id}">${escapeHtml(t.name)}</button>`
+          ${tpls.map((t) =>
+            `<button type="button" class="memo-dchip${!s.blindBoxActive && t.id === s.templateId ? ' is-active' : ''}" data-tpl="${t.id}">${escapeHtml(t.name)}</button>`
           ).join('')}
         </div>
       </div>
 
       <div class="memo-drawer-sec">
-        <h4>配色</h4>
+        <h4>配色（纸页 / 书摘卡生效）</h4>
         <div class="memo-hrow" style="align-items:center;padding:4px 2px;">
           <button type="button" class="memo-color-dot${s.colorId === 'custom' ? ' is-active' : ''}" id="memo-color-custom" style="background:conic-gradient(#e8b37b,#ebd0d2,#c8d6cd,#799ec7,#e8b37b);color:#111;" title="自定义">自</button>
           ${Memo.store.COLOR_PRESETS.map((c) =>
@@ -228,20 +247,23 @@
       </div>
     `;
 
+    box.querySelectorAll('[data-tcat]').forEach((b) => {
+      b.onclick = () => { activeTplCat = b.dataset.tcat; renderStyleDrawer(box); };
+    });
     box.querySelectorAll('[data-tpl]').forEach((b) => {
       b.onclick = () => {
-        Memo.store.updateSettings({ templateId: b.dataset.tpl });
+        Memo.store.updateSettings({ templateId: b.dataset.tpl, blindBoxActive: false });
         renderStyleDrawer(box);
       };
     });
     box.querySelectorAll('[data-cid]').forEach((b) => {
       b.onclick = () => {
-        Memo.store.updateSettings({ colorId: b.dataset.cid });
+        Memo.store.updateSettings({ colorId: b.dataset.cid, blindBoxActive: false });
         renderStyleDrawer(box);
       };
     });
     box.querySelector('#memo-color-custom').onclick = () => {
-      Memo.store.updateSettings({ colorId: 'custom' });
+      Memo.store.updateSettings({ colorId: 'custom', blindBoxActive: false });
       renderStyleDrawer(box);
     };
     const cbg = box.querySelector('#memo-cbg');
